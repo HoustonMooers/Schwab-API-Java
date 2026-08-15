@@ -4,13 +4,14 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 
 public class TimeUtils {
 	public static String getTimeFormat(LocalDateTime ldt) {
-        // Convert LocalDateTime to ZonedDateTime using the system default time zone
-        ZonedDateTime zonedDateTime = ldt.atZone(ZoneId.systemDefault());
+        // Interpret input as system-local time and convert to UTC; the API expects a 'Z' (UTC) timestamp
+        ZonedDateTime zonedDateTime = ldt.atZone(ZoneId.systemDefault()).withZoneSameInstant(ZoneOffset.UTC);
 
         // Define the desired format
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS");

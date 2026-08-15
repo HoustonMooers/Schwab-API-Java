@@ -164,7 +164,7 @@ public class MarketData {
     }
 
     public static InstrumentResponse getInstrumentByCUSIP(String cusip, String token) throws IOException, InterruptedException {
-        HttpResponse<String> response = connection.getRequest(baseuri + "/instruments/" + cusip, Connection.getHeaders(token));
+        HttpResponse<String> response = connection.getRequest(baseuri + "instruments/" + cusip, Connection.getHeaders(token));
         connection.checkResponseCode(response);
         try {
             return objectMapper.readValue(response.body(), InstrumentResponse.class);

@@ -9,7 +9,7 @@ public class ChartFuturesResponse extends Response {
 
     // Ticker symbol in upper case.
     public String getSymbol() {
-        return (String) dataMap.get("0");
+        return (String) dataMap.get("key");
     }
 
     // Milliseconds since Epoch
@@ -18,7 +18,7 @@ public class ChartFuturesResponse extends Response {
     }
 
     public long getChartTime() {
-        return (Long) dataMap.get("1");
+        return toLong(dataMap.get("1"));
     }
 
     // Opening price for the minute
@@ -27,7 +27,7 @@ public class ChartFuturesResponse extends Response {
     }
 
     public double getOpenPrice() {
-        return (Double) dataMap.get("2");
+        return toDouble(dataMap.get("2"));
     }
 
     // Highest price for the minute
@@ -36,7 +36,7 @@ public class ChartFuturesResponse extends Response {
     }
 
     public double getHighPrice() {
-        return (Double) dataMap.get("3");
+        return toDouble(dataMap.get("3"));
     }
 
     // Chart's lowest price for the minute
@@ -45,7 +45,7 @@ public class ChartFuturesResponse extends Response {
     }
 
     public double getLowPrice() {
-        return (Double) dataMap.get("4");
+        return toDouble(dataMap.get("4"));
     }
 
     // Closing price for the minute
@@ -54,7 +54,7 @@ public class ChartFuturesResponse extends Response {
     }
 
     public double getClosePrice() {
-        return (Double) dataMap.get("5");
+        return toDouble(dataMap.get("5"));
     }
 
     // Total volume for the minute
@@ -63,6 +63,6 @@ public class ChartFuturesResponse extends Response {
     }
 
     public double getVolume() {
-        return (Double) dataMap.get("6");
+        return toDouble(dataMap.get("6"));
     }
 }

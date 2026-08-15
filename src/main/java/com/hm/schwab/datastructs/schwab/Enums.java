@@ -157,8 +157,9 @@ public class Enums {
         QUARTERLY(4),
         EVERY_OTHER_MONTH(6),
         ELEVEN_TIMES_A_YEAR(11),
-        MONTHLY(12);
-
+        MONTHLY(12),
+    	WEEKLY(52);
+    	
         private final int value;
 
         // Constructor to set the integer value for each constant

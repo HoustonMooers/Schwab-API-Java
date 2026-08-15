@@ -17,7 +17,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getBidPrice() {
-        return (Double) dataMap.get("1");
+        return toDouble(dataMap.get("1"));
     }
 
     // Current Ask Price
@@ -26,7 +26,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getAskPrice() {
-        return (Double) dataMap.get("2");
+        return toDouble(dataMap.get("2"));
     }
 
     // Price at which the last trade was matched
@@ -35,7 +35,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getLastPrice() {
-        return (Double) dataMap.get("3");
+        return toDouble(dataMap.get("3"));
     }
 
     // Number of shares for bid
@@ -46,7 +46,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public int getBidSize() {
-        return (Integer) dataMap.get("4");
+        return toInt(dataMap.get("4"));
     }
 
     // Number of shares for ask
@@ -56,7 +56,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public int getAskSize() {
-        return (Integer) dataMap.get("5");
+        return toInt(dataMap.get("5"));
     }
 
     // Exchange with the ask
@@ -84,7 +84,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public long getTotalVolume() {
-        return (Long) dataMap.get("8");
+        return toLong(dataMap.get("8"));
     }
 
     // Number of shares traded with last trade
@@ -94,7 +94,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public long getLastSize() {
-        return (Long) dataMap.get("9");
+        return toLong(dataMap.get("9"));
     }
 
     // Day's high trade price
@@ -106,7 +106,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getHighPrice() {
-        return (Double) dataMap.get("10");
+        return toDouble(dataMap.get("10"));
     }
 
     // Day's low trade price
@@ -116,7 +116,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getLowPrice() {
-        return (Double) dataMap.get("11");
+        return toDouble(dataMap.get("11"));
     }
 
     // Previous day's closing price
@@ -126,7 +126,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getClosePrice() {
-        return (Double) dataMap.get("12");
+        return toDouble(dataMap.get("12"));
     }
 
     // Primary "listing" Exchange
@@ -177,7 +177,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getOpenPrice() {
-        return (Double) dataMap.get("17");
+        return toDouble(dataMap.get("17"));
     }
 
     // LastPrice - ClosePrice
@@ -187,7 +187,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getNetChange() {
-        return (Double) dataMap.get("18");
+        return toDouble(dataMap.get("18"));
     }
 
     // Highest price traded in the past 12 months, or 52 weeks
@@ -197,7 +197,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double get52WeekHigh() {
-        return (Double) dataMap.get("19");
+        return toDouble(dataMap.get("19"));
     }
 
     // Lowest price traded in the past 12 months, or 52 weeks
@@ -207,7 +207,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double get52WeekLow() {
-        return (Double) dataMap.get("20");
+        return toDouble(dataMap.get("20"));
     }
 
     // Price-to-earnings ratio.
@@ -218,7 +218,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getPERatio() {
-        return (Double) dataMap.get("21");
+        return toDouble(dataMap.get("21"));
     }
 
     // Annual Dividend Amount
@@ -227,7 +227,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getAnnualDividendAmount() {
-        return (Double) dataMap.get("22");
+        return toDouble(dataMap.get("22"));
     }
 
     // Dividend Yield
@@ -236,7 +236,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getDividendYield() {
-        return (Double) dataMap.get("23");
+        return toDouble(dataMap.get("23"));
     }
 
     // Mutual Fund Net Asset Value
@@ -246,7 +246,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getNAV() {
-        return (Double) dataMap.get("24");
+        return toDouble(dataMap.get("24"));
     }
 
     // Display name of exchange
@@ -290,7 +290,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getRegularMarketLastPrice() {
-        return (Double) dataMap.get("29");
+        return toDouble(dataMap.get("29"));
     }
 
     // Currently realize/100, only records regular trade
@@ -299,7 +299,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public int getRegularMarketLastSize() {
-        return (Integer) dataMap.get("30");
+        return toInt(dataMap.get("30"));
     }
 
     // RegularMarketLastPrice - ClosePrice
@@ -308,7 +308,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getRegularMarketNetChange() {
-        return (Double) dataMap.get("31");
+        return toDouble(dataMap.get("31"));
     }
 
     // Indicates a symbols current trading status, Normal, Halted, Closed
@@ -326,7 +326,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getMarkPrice() {
-        return (Double) dataMap.get("33");
+        return toDouble(dataMap.get("33"));
     }
 
     // Last time a bid or ask updated in milliseconds since Epoch
@@ -336,7 +336,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public long getQuoteTimeInLong() {
-        return (Long) dataMap.get("34");
+        return toLong(dataMap.get("34"));
     }
 
     // Last trade time in milliseconds since Epoch
@@ -346,7 +346,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public long getTradeTimeInLong() {
-        return (Long) dataMap.get("35");
+        return toLong(dataMap.get("35"));
     }
 
     // Regular market trade time in milliseconds since Epoch
@@ -356,7 +356,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public long getRegularMarketTradeTimeInLong() {
-        return (Long) dataMap.get("36");
+        return toLong(dataMap.get("36"));
     }
 
     // Last bid time in milliseconds since Epoch
@@ -366,7 +366,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public long getBidTime() {
-        return (Long) dataMap.get("37");
+        return toLong(dataMap.get("37"));
     }
 
     // Last ask time in milliseconds since Epoch
@@ -376,7 +376,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public long getAskTime() {
-        return (Long) dataMap.get("38");
+        return toLong(dataMap.get("38"));
     }
 
     // 4-chars Market Identifier Code
@@ -413,7 +413,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getNetPercentChange() {
-        return (Double) dataMap.get("42");
+        return toDouble(dataMap.get("42"));
     }
 
     // Regular market hours percentage change
@@ -423,7 +423,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getRegularMarketPercentChange() {
-        return (Double) dataMap.get("43");
+        return toDouble(dataMap.get("43"));
     }
 
     // Mark price net change
@@ -432,7 +432,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getMarkPriceNetChange() {
-        return (Double) dataMap.get("44");
+        return toDouble(dataMap.get("44"));
     }
 
     // Mark price percentage change
@@ -441,7 +441,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getMarkPricePercentChange() {
-        return (Double) dataMap.get("45");
+        return toDouble(dataMap.get("45"));
     }
 
     // -1 = NULL
@@ -451,7 +451,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public int getHardToBorrowQuantity() {
-        return (Integer) dataMap.get("46");
+        return toInt(dataMap.get("46"));
     }
 
     // null = NULL
@@ -461,7 +461,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getHardToBorrowRate() {
-        return (Double) dataMap.get("47");
+        return toDouble(dataMap.get("47"));
     }
 
     // -1 = NULL
@@ -472,7 +472,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public int getHardToBorrow() {
-        return (Integer) dataMap.get("48");
+        return toInt(dataMap.get("48"));
     }
 
     // -1 = NULL
@@ -483,7 +483,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public int getshortable() {
-        return (Integer) dataMap.get("49");
+        return toInt(dataMap.get("49"));
     }
 
     // Change in price since the end of the regular session (typically 4:00pm)
@@ -493,7 +493,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getPostMarketNetChange() {
-        return (Double) dataMap.get("50");
+        return toDouble(dataMap.get("50"));
     }
 
     // Percent Change in price since the end of the regular session (typically 4:00pm)
@@ -503,6 +503,6 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public double getPostMarketPercentChange() {
-        return (Double) dataMap.get("51");
+        return toDouble(dataMap.get("51"));
     }
 }

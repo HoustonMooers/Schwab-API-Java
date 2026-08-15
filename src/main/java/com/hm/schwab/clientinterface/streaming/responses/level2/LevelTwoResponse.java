@@ -21,7 +21,7 @@ public class LevelTwoResponse {
     public LevelTwoResponse(Map<String, Object> dataMap, long timestamp) {
     	this.timestamp = timestamp;
         this.symbol = (String) dataMap.get("0");
-        this.marketSnapshotTime = (Long) dataMap.get("1");
+        this.marketSnapshotTime = toLong(dataMap.get("1"));
 
         // Assuming bidSideLevels and askSideLevels are stored as arrays of maps in the dataMap
         Object[] rawBidLevels = (Object[]) dataMap.get("2");
@@ -35,14 +35,14 @@ public class LevelTwoResponse {
                     Map<String, Object> makerMap = (Map<String, Object>) rawMarketMakers[j];
                     marketMakers[j] = new MarketMaker(
                         (String) makerMap.get("0"),
-                        (Long) makerMap.get("1"),
-                        (Long) makerMap.get("2")
+                        toLong(makerMap.get("1")),
+                        toLong(makerMap.get("2"))
                     );
                 }
                 this.bidSideLevels[i] = new PriceLevel(
-                    (Double) levelMap.get("0"),
-                    (Integer) levelMap.get("1"),
-                    (Integer) levelMap.get("2"),
+                    toDouble(levelMap.get("0")),
+                    toInt(levelMap.get("1")),
+                    toInt(levelMap.get("2")),
                     marketMakers
                 );
             }
@@ -59,18 +59,31 @@ public class LevelTwoResponse {
                     Map<String, Object> makerMap = (Map<String, Object>) rawMarketMakers[j];
                     marketMakers[j] = new MarketMaker(
                         (String) makerMap.get("0"),
-                        (Long) makerMap.get("1"),
-                        (Long) makerMap.get("2")
+                        toLong(makerMap.get("1")),
+                        toLong(makerMap.get("2"))
                     );
                 }
                 this.askSideLevels[i] = new PriceLevel(
-                    (Double) levelMap.get("0"),
-                    (Integer) levelMap.get("1"),
-                    (Integer) levelMap.get("2"),
+                    toDouble(levelMap.get("0")),
+                    toInt(levelMap.get("1")),
+                    toInt(levelMap.get("2")),
                     marketMakers
                 );
             }
         }
+    }
+
+    // Streaming JSON numbers arrive as Integer/Long/Double by magnitude, so normalize before use
+    private static double toDouble(Object value) {
+        return ((Number) value).doubleValue();
+    }
+
+    private static long toLong(Object value) {
+        return ((Number) value).longValue();
+    }
+
+    private static int toInt(Object value) {
+        return ((Number) value).intValue();
     }
 
     public String getSymbol() {

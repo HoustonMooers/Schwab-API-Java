@@ -59,6 +59,14 @@ public class OptionsChainQuery {
 		this.optionstrategy = optionstrategy;
 	}
 
+	public Integer getInterval() {
+		return interval;
+	}
+
+	public void setInterval(Integer interval) {
+		this.interval = interval;
+	}
+
 	public Integer getStrike() {
 		return strike;
 	}
@@ -165,11 +173,6 @@ public class OptionsChainQuery {
 		if(underlyingquote != null) {
 			sb.append("&includeUnderlyingQuote=");
 			sb.append(underlyingquote);
-		}
-
-		if(optionstrategy != null) {
-			sb.append("&strategy=");
-			sb.append(optionstrategy);
 		}
 
 		if(optionstrategy != null) {

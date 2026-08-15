@@ -17,7 +17,7 @@ public class AccountActivityResponse {
 
     public AccountActivityResponse(Map<String, Object> dataMap, long timestamp) {
     	this.timestamp = timestamp;
-        this.sequence = (Integer) dataMap.get("seq");
+        this.sequence = ((Number) dataMap.get("seq")).intValue();
         this.key = (String) dataMap.get("key");
         this.account = (String) dataMap.get("1");
         this.messageType = (String) dataMap.get("2");

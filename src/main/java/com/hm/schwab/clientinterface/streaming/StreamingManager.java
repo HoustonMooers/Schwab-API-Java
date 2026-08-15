@@ -405,7 +405,7 @@ public class StreamingManager {
     		leveloneequitieslisteners.clear();
             break;
         case LEVELONE_OPTIONS:
-        	leveloneequitieslisteners.clear();
+        	leveloneoptionslisteners.clear();
             break;
         case LEVELONE_FUTURES:
             levelonefutureslisteners.clear();
@@ -475,7 +475,7 @@ public class StreamingManager {
 	                break;
 	            case LEVELONE_FUTURES_OPTIONS:
 	            	LevelOneFuturesOptionsListener newlistenerfuturesoptions = (LevelOneFuturesOptionsListener) listener;
-	        		for(LevelOneFuturesListener cur : levelonefutureslisteners) {
+	        		for(LevelOneFuturesOptionsListener cur : levelonefuturesoptionslisteners) {
 	        			if(cur == newlistenerfuturesoptions) {
 	        				return;
 	        			}
@@ -547,7 +547,7 @@ public class StreamingManager {
 	                break;
 	            case SCREENER_OPTION:
 	            	ScreenerListener screenerlisteneropt = (ScreenerListener) listener;
-	        		for(ScreenerListener cur : equityscreenerlisteners) {
+	        		for(ScreenerListener cur : optionsscreenerlistener) {
 	        			if(cur == screenerlisteneropt) {
 	        				return;
 	        			}

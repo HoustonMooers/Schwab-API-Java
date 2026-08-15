@@ -26,7 +26,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getBidPrice() {
-        return (Double) dataMap.get("2");
+        return toDouble(dataMap.get("2"));
     }
 
     // Current Ask Price
@@ -35,7 +35,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getAskPrice() {
-        return (Double) dataMap.get("3");
+        return toDouble(dataMap.get("3"));
     }
 
     // Price at which the last trade was matched
@@ -44,7 +44,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getLastPrice() {
-        return (Double) dataMap.get("4");
+        return toDouble(dataMap.get("4"));
     }
 
     // Day's high trade price
@@ -53,7 +53,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getHighPrice() {
-        return (Double) dataMap.get("5");
+        return toDouble(dataMap.get("5"));
     }
 
     // Day's low trade price
@@ -62,7 +62,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getLowPrice() {
-        return (Double) dataMap.get("6");
+        return toDouble(dataMap.get("6"));
     }
 
     // Previous day's closing price
@@ -71,7 +71,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getClosePrice() {
-        return (Double) dataMap.get("7");
+        return toDouble(dataMap.get("7"));
     }
 
     // Aggregated contracts traded throughout the day, including pre/post market hours.
@@ -80,7 +80,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public long getTotalVolume() {
-        return (Long) dataMap.get("8");
+        return toLong(dataMap.get("8"));
     }
 
     public boolean hasOpenInterest() {
@@ -88,7 +88,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public int getOpenInterest() {
-        return (Integer) dataMap.get("9");
+        return toInt(dataMap.get("9"));
     }
 
     // Option Risk/Volatility Measurement/Implied
@@ -97,7 +97,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getVolatility() {
-        return (Double) dataMap.get("10");
+        return toDouble(dataMap.get("10"));
     }
 
     // The value an option would have if it were exercised today. Basically, the intrinsic value is the amount by which the strike price of an option is profitable or in-the-money as compared to the underlying stock's price in the market.
@@ -106,7 +106,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getMoneyIntrinsicValue() {
-        return (Double) dataMap.get("11");
+        return toDouble(dataMap.get("11"));
     }
 
     public boolean hasExpirationYear() {
@@ -114,7 +114,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public int getExpirationYear() {
-        return (Integer) dataMap.get("12");
+        return toInt(dataMap.get("12"));
     }
 
     public boolean hasMultiplier() {
@@ -122,7 +122,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getMultiplier() {
-        return (Double) dataMap.get("13");
+        return toDouble(dataMap.get("13"));
     }
 
     // Number of decimal places
@@ -131,7 +131,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public int getDigits() {
-        return (Integer) dataMap.get("14");
+        return toInt(dataMap.get("14"));
     }
 
     // Day's Open Price Yes No According to industry standard, only regular session trades set the open
@@ -143,7 +143,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getOpenPrice() {
-        return (Double) dataMap.get("15");
+        return toDouble(dataMap.get("15"));
     }
 
     // Number of contracts for bid
@@ -152,7 +152,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public int getBidSize() {
-        return (Integer) dataMap.get("16");
+        return toInt(dataMap.get("16"));
     }
 
     // Number of contracts for ask
@@ -161,7 +161,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public int getAskSize() {
-        return (Integer) dataMap.get("17");
+        return toInt(dataMap.get("17"));
     }
 
     // Number of contracts traded with last trade
@@ -170,7 +170,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public int getLastSize() {
-        return (Integer) dataMap.get("18");
+        return toInt(dataMap.get("18"));
     }
 
     // Current Last-Prev Close
@@ -179,7 +179,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getNetChange() {
-        return (Double) dataMap.get("19");
+        return toDouble(dataMap.get("19"));
     }
 
     // Contract strike price
@@ -188,7 +188,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getStrikePrice() {
-        return (Double) dataMap.get("20");
+        return toDouble(dataMap.get("20"));
     }
 
     public boolean hasContractType() {
@@ -212,7 +212,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public int getExpirationMonth() {
-        return (Integer) dataMap.get("23");
+        return toInt(dataMap.get("23"));
     }
 
     public boolean hasDeliverables() {
@@ -228,7 +228,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getTimeValue() {
-        return (Double) dataMap.get("25");
+        return toDouble(dataMap.get("25"));
     }
 
     public boolean hasExpirationDay() {
@@ -236,7 +236,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public int getExpirationDay() {
-        return (Integer) dataMap.get("26");
+        return toInt(dataMap.get("26"));
     }
 
     public boolean hasDaysToExpiration() {
@@ -244,7 +244,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public int getDaysToExpiration() {
-        return (Integer) dataMap.get("27");
+        return toInt(dataMap.get("27"));
     }
 
     public boolean hasDelta() {
@@ -252,7 +252,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getDelta() {
-        return (Double) dataMap.get("28");
+        return toDouble(dataMap.get("28"));
     }
 
     public boolean hasGamma() {
@@ -260,7 +260,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getGamma() {
-        return (Double) dataMap.get("29");
+        return toDouble(dataMap.get("29"));
     }
 
     public boolean hasTheta() {
@@ -268,7 +268,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getTheta() {
-        return (Double) dataMap.get("30");
+        return toDouble(dataMap.get("30"));
     }
 
     public boolean hasVega() {
@@ -276,7 +276,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getVega() {
-        return (Double) dataMap.get("31");
+        return toDouble(dataMap.get("31"));
     }
 
     public boolean hasRho() {
@@ -284,7 +284,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getRho() {
-        return (Double) dataMap.get("32");
+        return toDouble(dataMap.get("32"));
     }
 
     public boolean hasSecurityStatus() {
@@ -300,7 +300,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getTheoreticalOptionValue() {
-        return (Double) dataMap.get("34");
+        return toDouble(dataMap.get("34"));
     }
 
     public boolean hasUnderlyingPrice() {
@@ -308,7 +308,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getUnderlyingPrice() {
-        return (Double) dataMap.get("35");
+        return toDouble(dataMap.get("35"));
     }
 
     public boolean hasUVExpirationType() {
@@ -325,7 +325,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getMarkPrice() {
-        return (Double) dataMap.get("37");
+        return toDouble(dataMap.get("37"));
     }
 
     // Last quote time in milliseconds since Epoch
@@ -334,7 +334,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public long getQuoteTimeInLong() {
-        return (Long) dataMap.get("38");
+        return toLong(dataMap.get("38"));
     }
 
     // Last trade time in milliseconds since Epoch
@@ -343,7 +343,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public long getTradeTimeInLong() {
-        return (Long) dataMap.get("39");
+        return toLong(dataMap.get("39"));
     }
 
     public boolean hasExchange() {
@@ -369,7 +369,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public long getLastTradingDay() {
-        return (Long) dataMap.get("42");
+        return toLong(dataMap.get("42"));
     }
 
     public boolean hasSettlementType() {
@@ -386,7 +386,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getNetPercentChange() {
-        return (Double) dataMap.get("44");
+        return toDouble(dataMap.get("44"));
     }
 
     // Mark price net change
@@ -395,7 +395,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getMarkPriceNetChange() {
-        return (Double) dataMap.get("45");
+        return toDouble(dataMap.get("45"));
     }
 
     // Mark price percentage change
@@ -404,7 +404,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getMarkPricePercentChange() {
-        return (Double) dataMap.get("46");
+        return toDouble(dataMap.get("46"));
     }
 
     public boolean hasImpliedYield() {
@@ -412,7 +412,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getImpliedYield() {
-        return (Double) dataMap.get("47");
+        return toDouble(dataMap.get("47"));
     }
 
     public boolean hasisPennyPilot() {
@@ -436,7 +436,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double get52WeekHigh() {
-        return (Double) dataMap.get("50");
+        return toDouble(dataMap.get("50"));
     }
 
     public boolean has52WeekLow() {
@@ -444,7 +444,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double get52WeekLow() {
-        return (Double) dataMap.get("51");
+        return toDouble(dataMap.get("51"));
     }
 
     public boolean hasIndicativeAskPrice() {
@@ -452,7 +452,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getIndicativeAskPrice() {
-        return (Double) dataMap.get("52");
+        return toDouble(dataMap.get("52"));
     }
 
     public boolean hasIndicativeBidPrice() {
@@ -460,7 +460,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public double getIndicativeBidPrice() {
-        return (Double) dataMap.get("53");
+        return toDouble(dataMap.get("53"));
     }
 
     // The latest time the indicative bid/ask prices updated in milliseconds since Epoch
@@ -469,7 +469,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public long getIndicativeQuoteTime() {
-        return (Long) dataMap.get("54");
+        return toLong(dataMap.get("54"));
     }
 
     public boolean hasExerciseType() {

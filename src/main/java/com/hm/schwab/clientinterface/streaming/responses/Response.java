@@ -18,4 +18,21 @@ public abstract class Response {
     public Object getField(String field) {
         return dataMap.get(field);
     }
+
+    // Streaming JSON numbers arrive as Integer/Long/Double by magnitude, so normalize before use
+    protected static double toDouble(Object value) {
+        return ((Number) value).doubleValue();
+    }
+
+    protected static long toLong(Object value) {
+        return ((Number) value).longValue();
+    }
+
+    protected static int toInt(Object value) {
+        return ((Number) value).intValue();
+    }
+
+    protected static Integer toNullableInt(Object value) {
+        return value == null ? null : ((Number) value).intValue();
+    }
 }

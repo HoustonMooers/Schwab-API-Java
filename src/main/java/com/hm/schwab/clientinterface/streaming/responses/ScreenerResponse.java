@@ -14,9 +14,9 @@ public class ScreenerResponse extends Response {
     public ScreenerResponse(Map<String, Object> dataMap, long timestamp) {
         super(dataMap, timestamp);
         this.symbol = (String) dataMap.get("0");
-        this.timestamp = (Long) dataMap.get("1");
+        this.timestamp = toLong(dataMap.get("1"));
         this.sortField = (String) dataMap.get("2");
-        this.frequency = (Integer) dataMap.get("3");
+        this.frequency = toNullableInt(dataMap.get("3"));
 
         // Assuming the items are stored as an array of maps in the dataMap
         List<Map<String, Object>> rawItems = (List<Map<String, Object>>) dataMap.get("4");
@@ -26,14 +26,14 @@ public class ScreenerResponse extends Response {
                 Map<String, Object> itemMap = (Map<String, Object>) rawItems.get(i);
                 this.items[i] = new ScreenerItem(
                     (String) itemMap.get("description"),
-                    (Double) itemMap.get("lastPrice"),
-                    (Double) itemMap.get("marketShare"),
-                    (Double) itemMap.get("netChange"),
-                    (Double) itemMap.get("netPercentChange"),
+                    toDouble(itemMap.get("lastPrice")),
+                    toDouble(itemMap.get("marketShare")),
+                    toDouble(itemMap.get("netChange")),
+                    toDouble(itemMap.get("netPercentChange")),
                     (String) itemMap.get("symbol"),
-                    (Long) itemMap.get("totalVolume"),
-                    (Integer) itemMap.get("trades"),
-                    (Integer) itemMap.get("volume")
+                    toLong(itemMap.get("totalVolume")),
+                    toLong(itemMap.get("trades")),
+                    toLong(itemMap.get("volume"))
                 );
             }
         }

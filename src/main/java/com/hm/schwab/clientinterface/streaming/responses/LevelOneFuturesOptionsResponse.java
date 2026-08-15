@@ -18,7 +18,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public double getBidPrice() {
-        return (Double) dataMap.get("1");
+        return toDouble(dataMap.get("1"));
     }
 
     // Current Ask Price
@@ -27,7 +27,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public double getAskPrice() {
-        return (Double) dataMap.get("2");
+        return toDouble(dataMap.get("2"));
     }
 
     // Price at which the last trade was matched
@@ -36,7 +36,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public double getLastPrice() {
-        return (Double) dataMap.get("3");
+        return toDouble(dataMap.get("3"));
     }
 
     // Number of contracts for bid
@@ -45,7 +45,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public long getBidSize() {
-        return (Long) dataMap.get("4");
+        return toLong(dataMap.get("4"));
     }
 
     // Number of contracts for ask
@@ -54,7 +54,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public long getAskSize() {
-        return (Long) dataMap.get("5");
+        return toLong(dataMap.get("5"));
     }
 
     // Exchange with the bid
@@ -81,7 +81,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public long getTotalVolume() {
-        return (Long) dataMap.get("8");
+        return toLong(dataMap.get("8"));
     }
 
     // Number of contracts traded with last trade
@@ -90,7 +90,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public long getLastSize() {
-        return (Long) dataMap.get("9");
+        return toLong(dataMap.get("9"));
     }
 
     // Trade time of the last quote in milliseconds since epoch
@@ -99,7 +99,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public long getQuoteTime() {
-        return (Long) dataMap.get("10");
+        return toLong(dataMap.get("10"));
     }
 
     // Trade time of the last trade in milliseconds since epoch
@@ -108,7 +108,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public long getTradeTime() {
-        return (Long) dataMap.get("11");
+        return toLong(dataMap.get("11"));
     }
 
     // Day's high trade price
@@ -117,7 +117,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public double getHighPrice() {
-        return (Double) dataMap.get("12");
+        return toDouble(dataMap.get("12"));
     }
 
     // Day's low trade price
@@ -126,7 +126,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public double getLowPrice() {
-        return (Double) dataMap.get("13");
+        return toDouble(dataMap.get("13"));
     }
 
     // Previous day's closing price
@@ -135,7 +135,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public double getClosePrice() {
-        return (Double) dataMap.get("14");
+        return toDouble(dataMap.get("14"));
     }
 
     // Exchange where last trade was executed
@@ -162,7 +162,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public double getOpenPrice() {
-        return (Double) dataMap.get("17");
+        return toDouble(dataMap.get("17"));
     }
 
     public boolean hasOpenInterest() {
@@ -170,7 +170,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public double getOpenInterest() {
-        return (Double) dataMap.get("18");
+        return toDouble(dataMap.get("18"));
     }
 
     // Mark-to-Market value is calculated daily using current prices to determine profit/loss
@@ -179,7 +179,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public double getMark() {
-        return (Double) dataMap.get("19");
+        return toDouble(dataMap.get("19"));
     }
 
     // Minimum price movement
@@ -188,7 +188,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public double getTick() {
-        return (Double) dataMap.get("20");
+        return toDouble(dataMap.get("20"));
     }
 
     // Minimum amount that the price of the market can change
@@ -197,7 +197,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public double getTickAmount() {
-        return (Double) dataMap.get("21");
+        return toDouble(dataMap.get("21"));
     }
 
     // Point value
@@ -206,7 +206,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public double getFutureMultiplier() {
-        return (Double) dataMap.get("22");
+        return toDouble(dataMap.get("22"));
     }
 
     // Closing price
@@ -215,7 +215,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public double getFutureSettlementPrice() {
-        return (Double) dataMap.get("23");
+        return toDouble(dataMap.get("23"));
     }
 
     // Underlying symbol
@@ -233,7 +233,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public double getStrikePrice() {
-        return (Double) dataMap.get("25");
+        return toDouble(dataMap.get("25"));
     }
 
     // Expiration date of this contract
@@ -242,7 +242,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public long getFutureExpirationDate() {
-        return (Long) dataMap.get("26");
+        return toLong(dataMap.get("26"));
     }
 
     public boolean hasExpirationStyle() {

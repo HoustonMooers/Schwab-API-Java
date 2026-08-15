@@ -75,7 +75,7 @@ public class TransactionQuery {
 		}
 
 		if(ordertype != null) {
-			sb.append("&status=");
+			sb.append("&types=");
 			sb.append(ordertype.name());
 		}
 		return sb.toString();

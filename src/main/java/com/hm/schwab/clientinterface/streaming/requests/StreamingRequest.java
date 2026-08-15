@@ -19,7 +19,7 @@ public class StreamingRequest {
         parammap.put("command", command.name());
         parammap.put("SchwabClientCustomerId", streamerInfo.schwabClientCustomerId);
         parammap.put("SchwabClientCorrelId", streamerInfo.schwabClientCorrelId);
-        if(!NullOrEmpty(keys) && !NullOrEmpty(keys)) {
+        if(!NullOrEmpty(keys) || !NullOrEmpty(fields)) {
         	Map<String, Object> innerparammap = new HashMap<String, Object>();
         	if(!NullOrEmpty(keys)) {
         		innerparammap.put("keys", keys);

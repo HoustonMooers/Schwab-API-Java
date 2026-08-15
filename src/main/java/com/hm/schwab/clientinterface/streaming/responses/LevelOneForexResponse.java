@@ -17,7 +17,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public double getBidPrice() {
-        return (Double) dataMap.get("1");
+        return toDouble(dataMap.get("1"));
     }
 
     // Current Ask Price
@@ -26,7 +26,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public double getAskPrice() {
-        return (Double) dataMap.get("2");
+        return toDouble(dataMap.get("2"));
     }
 
     // Price at which the last trade was matched
@@ -35,7 +35,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public double getLastPrice() {
-        return (Double) dataMap.get("3");
+        return toDouble(dataMap.get("3"));
     }
 
     // Number of currency pairs for bid
@@ -44,7 +44,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public long getBidSize() {
-        return (Long) dataMap.get("4");
+        return toLong(dataMap.get("4"));
     }
 
     // Number of currency pairs for ask
@@ -53,7 +53,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public long getAskSize() {
-        return (Long) dataMap.get("5");
+        return toLong(dataMap.get("5"));
     }
 
     // Aggregated currency pairs traded throughout the day, including pre/post market hours.
@@ -62,7 +62,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public long getTotalVolume() {
-        return (Long) dataMap.get("6");
+        return toLong(dataMap.get("6"));
     }
 
     // Number of currency pairs traded with last trade
@@ -71,7 +71,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public long getLastSize() {
-        return (Long) dataMap.get("7");
+        return toLong(dataMap.get("7"));
     }
 
     // Trade time of the last quote in milliseconds since epoch
@@ -80,7 +80,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public long getQuoteTime() {
-        return (Long) dataMap.get("8");
+        return toLong(dataMap.get("8"));
     }
 
     // Trade time of the last trade in milliseconds since epoch
@@ -89,7 +89,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public long getTradeTime() {
-        return (Long) dataMap.get("9");
+        return toLong(dataMap.get("9"));
     }
 
     // Day's high trade price
@@ -98,7 +98,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public double getHighPrice() {
-        return (Double) dataMap.get("10");
+        return toDouble(dataMap.get("10"));
     }
 
     // Day's low trade price
@@ -107,7 +107,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public double getLowPrice() {
-        return (Double) dataMap.get("11");
+        return toDouble(dataMap.get("11"));
     }
 
     // Previous day's closing price
@@ -116,7 +116,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public double getClosePrice() {
-        return (Double) dataMap.get("12");
+        return toDouble(dataMap.get("12"));
     }
 
     public boolean hasExchange() {
@@ -142,7 +142,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public double getOpenPrice() {
-        return (Double) dataMap.get("15");
+        return toDouble(dataMap.get("15"));
     }
 
     // Current Last-Prev Close
@@ -151,7 +151,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public double getNetChange() {
-        return (Double) dataMap.get("16");
+        return toDouble(dataMap.get("16"));
     }
 
     // Current percent change
@@ -160,7 +160,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public double getPercentChange() {
-        return (Double) dataMap.get("17");
+        return toDouble(dataMap.get("17"));
     }
 
     // Name of exchange
@@ -178,7 +178,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public int getDigits() {
-        return (Integer) dataMap.get("19");
+        return toInt(dataMap.get("19"));
     }
 
     // Trading status of the symbol
@@ -196,7 +196,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public double getTick() {
-        return (Double) dataMap.get("21");
+        return toDouble(dataMap.get("21"));
     }
 
     // Minimum amount that the price of the market can change
@@ -205,7 +205,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public double getTickAmount() {
-        return (Double) dataMap.get("22");
+        return toDouble(dataMap.get("22"));
     }
 
     // Product name
@@ -249,7 +249,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public double get52WeekHigh() {
-        return (Double) dataMap.get("27");
+        return toDouble(dataMap.get("27"));
     }
 
     // Lowest price traded in the past 12 months, or 52 weeks
@@ -258,7 +258,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public double get52WeekLow() {
-        return (Double) dataMap.get("28");
+        return toDouble(dataMap.get("28"));
     }
 
     // Mark-to-Market value is calculated daily using current prices to determine profit/loss
@@ -267,6 +267,6 @@ public class LevelOneForexResponse extends Response {
     }
 
     public double getMark() {
-        return (Double) dataMap.get("29");
+        return toDouble(dataMap.get("29"));
     }
 }
