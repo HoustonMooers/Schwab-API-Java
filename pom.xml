@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.hm</groupId>
   <artifactId>Schwab</artifactId>
-  <version>1.0.0</version>
+  <version>1.1.1</version>
   <name>Schwab-API-Java</name>
   <description>Provides access to Charles Schwab account management, trading, and market data via their REST API.  Currently supports all API for Account Managemnt and Market Data.  Minimal dependencies. Only depends on the Jackson library for JSON parsing. Fully concurrent. Designed to be lightweight, fast, and easy to use.</description>
 
@@ -32,17 +32,13 @@
           <encoding>UTF-8</encoding>
         </configuration>
       </plugin>
-      <!-- Maven Assembly Plugin -->
+
+      <!-- Maven Assembly Plugin (jar-with-dependencies) -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-assembly-plugin</artifactId>
         <version>3.3.0</version>
         <configuration>
-          <archive>
-            <manifest>
-              <mainClass>com.yourpackage.MainClass</mainClass> <!-- Replace with your main class -->
-            </manifest>
-          </archive>
           <descriptorRefs>
             <descriptorRef>jar-with-dependencies</descriptorRef>
           </descriptorRefs>
@@ -57,7 +53,8 @@
           </execution>
         </executions>
       </plugin>
-      <!-- Maven Source Plugin -->
+
+      <!-- Maven Source Plugin (source.jar) -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-source-plugin</artifactId>
@@ -66,7 +63,7 @@
           <execution>
             <id>attach-sources</id>
             <goals>
-              <goal>jar</goal>
+              <goal>jar-no-fork</goal>
             </goals>
           </execution>
         </executions>
@@ -86,10 +83,10 @@
       <version>2.18.1</version>
     </dependency>
     <dependency>
-	    <groupId>org.java-websocket</groupId>
-	    <artifactId>Java-WebSocket</artifactId>
-	    <version>1.6.0</version>
-	</dependency>
+      <groupId>org.java-websocket</groupId>
+      <artifactId>Java-WebSocket</artifactId>
+      <version>1.6.0</version>
+    </dependency>
     <dependency>
       <groupId>junit</groupId>
       <artifactId>junit</artifactId>
