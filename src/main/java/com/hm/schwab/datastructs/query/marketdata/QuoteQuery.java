@@ -18,7 +18,10 @@ public class QuoteQuery {
     }
 	
 	public QuoteQuery(Collection<String> collection) {
-		this.symbols = new HashSet<String>(collection);
+		this.symbols = new HashSet<String>();
+		for (String symbol : collection) {
+			addSymbol(symbol);
+		}
 	}
 	
 	private QuoteQuery(QuoteQuery quotequery) {
@@ -46,7 +49,9 @@ public class QuoteQuery {
 	}
 
 	public void addSymbol(String symbol) {
-		this.symbols.add(symbol);
+		if (symbol != null && !symbol.isBlank()) {
+			this.symbols.add(symbol.trim());
+		}
 	}
 
 	public String getFields() {
@@ -58,7 +63,7 @@ public class QuoteQuery {
 	}
 
 	public boolean isIndicative() {
-		return indicative;
+		return indicative != null && indicative;
 	}
 
 	public void setIndicative(boolean indicative) {

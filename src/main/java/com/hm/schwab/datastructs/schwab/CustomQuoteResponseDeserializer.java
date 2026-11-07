@@ -29,6 +29,12 @@ public class CustomQuoteResponseDeserializer extends JsonDeserializer<QuoteRespo
             String key = field.getKey();
             JsonNode value = field.getValue();
 
+            // Invalid symbols/CUSIPs are reported under a top-level "errors" entry rather than as a quote
+            if ("errors".equals(key) && value.get("assetMainType") == null) {
+                quoteResponse.errors = mapper.treeToValue(value, QuoteError.class);
+                continue;
+            }
+
             // Determine the type of the object
             JsonNode assetMainTypeNode = value.get("assetMainType");
             if (assetMainTypeNode != null) {

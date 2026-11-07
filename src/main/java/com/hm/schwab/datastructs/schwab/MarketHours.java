@@ -2,8 +2,10 @@ package com.hm.schwab.datastructs.schwab;
 
 import java.util.Map;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class MarketHours {
     @JsonProperty("equity")
     public Map<String, Hours> equity;

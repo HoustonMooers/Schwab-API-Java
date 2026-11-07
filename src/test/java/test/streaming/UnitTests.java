@@ -1,8 +1,13 @@
 package test.streaming;
 
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
+import org.junit.After;
 import org.junit.Assert;
+import org.junit.Assume;
+import org.junit.Before;
 import org.junit.Test;
 
 import com.hm.schwab.clientinterface.SchwabAPI;
@@ -36,6 +41,8 @@ import com.hm.schwab.clientinterface.streaming.responses.LevelOneOptionsResponse
 import com.hm.schwab.clientinterface.streaming.responses.ScreenerResponse;
 import com.hm.schwab.clientinterface.streaming.responses.level2.LevelTwoResponse;
 
+import test.LiveApi;
+
 public class UnitTests {
 	private static final boolean enableleveloneequitiesstreaming = false;
 	private static final boolean enableeveloneoptionsstreaming = false;
@@ -48,22 +55,42 @@ public class UnitTests {
 	private static final boolean enableoptionscreenertest = false;
 	private static final boolean enableaccountactivitytest = false;
 	private static final boolean enableleveltwostreaming = true;
+	private static final int STREAM_TIMEOUT_SECONDS = 60;
 	private SchwabAPI api;
-	
+	// Listener callbacks run on the websocket thread, so failures are recorded here and checked by the test thread
+	private final AtomicReference<Throwable> streamError = new AtomicReference<>();
 
-	public UnitTests() {
-		try {
-			this.api = new SchwabAPI();
-		} catch (Exception e) {
-			e.printStackTrace();
+	// Live tests against the Schwab API; skipped when no credentials are set up (see LiveApi)
+	@Before
+	public void setUp() throws Exception {
+		this.api = LiveApi.get();
+	}
+
+	@After
+	public void tearDown() {
+		if (api != null) {
+			api.disconnectStreaming();
+		}
+	}
+
+	// Waits for the listener to see data, failing on a streaming error or timeout instead of hanging
+	private void awaitData(AtomicBoolean dataReceived) throws InterruptedException {
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(STREAM_TIMEOUT_SECONDS);
+		while (!dataReceived.get() && streamError.get() == null) {
+			if (System.nanoTime() > deadline) {
+				Assert.fail("No streaming data received within " + STREAM_TIMEOUT_SECONDS + " seconds");
+			}
+			Thread.sleep(100);
+		}
+		Throwable error = streamError.get();
+		if (error != null) {
+			throw new AssertionError("An error occurred during streaming: " + error, error);
 		}
 	}
 		
 	@Test
 	public void TestLevelOneEquitiesStreaming() {
-		if(!enableleveloneequitiesstreaming) {
-			return;
-		}
+		Assume.assumeTrue("Disabled by enableleveloneequitiesstreaming in this class", enableleveloneequitiesstreaming);
 	    AtomicBoolean dataReceived = new AtomicBoolean(false);
 	    String symbol = "AAPL";
 
@@ -74,8 +101,7 @@ public class UnitTests {
 
 	        @Override
 	        public void onError(Exception e) {
-	            System.err.println(e.toString());
-	            Assert.fail("An error occurred during streaming: " + e.toString());	       
+	            streamError.compareAndSet(null, e);
 	        }
 
 	        @Override
@@ -96,7 +122,7 @@ public class UnitTests {
 	                try {
 	                    api.submitStreamingRequest(null, Service.LEVELONE_EQUITIES, Command.UNSUBS, symbol, null);
 	                } catch (Exception e) {
-	                    e.printStackTrace();
+	                    streamError.compareAndSet(null, e);
 	                }
 	                dataReceived.set(true);
 	            }
@@ -107,9 +133,7 @@ public class UnitTests {
 	        this.api.submitStreamingRequest(listener, Service.LEVELONE_EQUITIES, Command.SUBS, symbol, new LevelOneEquitiesFieldSelector().selectSymbol().selectBidPrice().selectAskPrice().selectLastPrice().getFieldsString());
 
 	        // Wait until data is received and unsubscribed
-	        while (!dataReceived.get()) {
-	            Thread.sleep(100); // Check every 100 milliseconds
-	        }
+	        awaitData(dataReceived);
 	    } catch (Exception e) {
             System.err.println(e.toString());
             Assert.fail("An error occurred during streaming: " + e.toString());	     
@@ -118,9 +142,7 @@ public class UnitTests {
 	
 	@Test
 	public void TestLevelOneOptionsStreaming() {
-		if(!enableeveloneoptionsstreaming) {
-			return;
-		}
+		Assume.assumeTrue("Disabled by enableeveloneoptionsstreaming in this class", enableeveloneoptionsstreaming);
 	    AtomicBoolean dataReceived = new AtomicBoolean(false);
 	    String symbol = "SPY   250404C00580000";
 
@@ -131,8 +153,7 @@ public class UnitTests {
 
 	        @Override
 	        public void onError(Exception e) {
-	            System.err.println(e.toString());
-	            Assert.fail("An error occurred during streaming: " + e.toString());	       
+	            streamError.compareAndSet(null, e);
 	        }
 
 	        @Override
@@ -153,7 +174,7 @@ public class UnitTests {
 	                try {
 	                    api.submitStreamingRequest(null, Service.LEVELONE_OPTIONS, Command.UNSUBS, symbol, null);
 	                } catch (Exception e) {
-	                    e.printStackTrace();
+	                    streamError.compareAndSet(null, e);
 	                }
 	                dataReceived.set(true);
 	            }
@@ -164,9 +185,7 @@ public class UnitTests {
 	        this.api.submitStreamingRequest(listener, Service.LEVELONE_OPTIONS, Command.SUBS, symbol, new LevelOneOptionsFieldSelector().selectSymbol().selectBidPrice().selectAskPrice().selectLastPrice().getFieldsString());
 
 	        // Wait until data is received and unsubscribed
-	        while (!dataReceived.get()) {
-	            Thread.sleep(100); // Check every 100 milliseconds
-	        }
+	        awaitData(dataReceived);
 	    } catch (Exception e) {
             System.err.println(e.toString());
             Assert.fail("An error occurred during streaming: " + e.toString());	     
@@ -175,9 +194,7 @@ public class UnitTests {
 	
 	@Test
 	public void TestLevelOneFuturesStreaming() {
-		if(!enableevelonefuturesstreaming) {
-			return;
-		}
+		Assume.assumeTrue("Disabled by enableevelonefuturesstreaming in this class", enableevelonefuturesstreaming);
 	    AtomicBoolean dataReceived = new AtomicBoolean(false);
 	    String symbol = "/ESM5";
 
@@ -188,8 +205,7 @@ public class UnitTests {
 
 	        @Override
 	        public void onError(Exception e) {
-	            System.err.println(e.toString());
-	            Assert.fail("An error occurred during streaming: " + e.toString());	       
+	            streamError.compareAndSet(null, e);
 	        }
 
 	        @Override
@@ -210,7 +226,7 @@ public class UnitTests {
 	                try {
 	                    api.submitStreamingRequest(null, Service.LEVELONE_FUTURES, Command.UNSUBS, symbol, null);
 	                } catch (Exception e) {
-	                    e.printStackTrace();
+	                    streamError.compareAndSet(null, e);
 	                }
 	                dataReceived.set(true);
 	            }
@@ -221,9 +237,7 @@ public class UnitTests {
 	        this.api.submitStreamingRequest(listener, Service.LEVELONE_FUTURES, Command.SUBS, symbol, new LevelOneFuturesFieldSelector().selectSymbol().selectBidPrice().selectAskPrice().selectLastPrice().getFieldsString());
 
 	        // Wait until data is received and unsubscribed
-	        while (!dataReceived.get()) {
-	            Thread.sleep(100); // Check every 100 milliseconds
-	        }
+	        awaitData(dataReceived);
 	    } catch (Exception e) {
             System.err.println(e.toString());
             Assert.fail("An error occurred during streaming: " + e.toString());	     
@@ -232,9 +246,7 @@ public class UnitTests {
 	
 	@Test
 	public void TestLevelOneFOPsStreaming() {
-		if(!enableevelonefuturesoptionsstreaming) {
-			return;
-		}
+		Assume.assumeTrue("Disabled by enableevelonefuturesoptionsstreaming in this class", enableevelonefuturesoptionsstreaming);
 	    AtomicBoolean dataReceived = new AtomicBoolean(false);
 	    String symbol = "/ESM6C6000";
 
@@ -245,8 +257,7 @@ public class UnitTests {
 
 	        @Override
 	        public void onError(Exception e) {
-	            System.err.println(e.toString());
-	            Assert.fail("An error occurred during streaming: " + e.toString());	       
+	            streamError.compareAndSet(null, e);
 	        }
 
 	        @Override
@@ -267,7 +278,7 @@ public class UnitTests {
 	                try {
 	                    api.submitStreamingRequest(null, Service.LEVELONE_FUTURES_OPTIONS, Command.UNSUBS, symbol, null);
 	                } catch (Exception e) {
-	                    e.printStackTrace();
+	                    streamError.compareAndSet(null, e);
 	                }
 	                dataReceived.set(true);
 	            }
@@ -278,9 +289,7 @@ public class UnitTests {
 	        this.api.submitStreamingRequest(listener, Service.LEVELONE_FUTURES_OPTIONS, Command.SUBS, symbol, new LevelOneFuturesOptionsFieldSelector().selectSymbol().selectBidPrice().selectAskPrice().selectLastPrice().getFieldsString());
 
 	        // Wait until data is received and unsubscribed
-	        while (!dataReceived.get()) {
-	            Thread.sleep(100); // Check every 100 milliseconds
-	        }
+	        awaitData(dataReceived);
 	    } catch (Exception e) {
             System.err.println(e.toString());
             Assert.fail("An error occurred during streaming: " + e.toString());	     
@@ -289,9 +298,7 @@ public class UnitTests {
 	
 	@Test
 	public void TestLevelOneForexStreaming() {
-		if(!enableeveloneforexsstreaming) {
-			return;
-		}
+		Assume.assumeTrue("Disabled by enableeveloneforexsstreaming in this class", enableeveloneforexsstreaming);
 	    AtomicBoolean dataReceived = new AtomicBoolean(false);
 	    String symbol = "EUR/USD";
 
@@ -302,8 +309,7 @@ public class UnitTests {
 
 	        @Override
 	        public void onError(Exception e) {
-	            System.err.println(e.toString());
-	            Assert.fail("An error occurred during streaming: " + e.toString());	       
+	            streamError.compareAndSet(null, e);
 	        }
 
 	        @Override
@@ -324,7 +330,7 @@ public class UnitTests {
 	                try {
 	                    api.submitStreamingRequest(null, Service.LEVELONE_FOREX, Command.UNSUBS, symbol, null);
 	                } catch (Exception e) {
-	                    e.printStackTrace();
+	                    streamError.compareAndSet(null, e);
 	                }
 	                dataReceived.set(true);
 	            }
@@ -335,9 +341,7 @@ public class UnitTests {
 	        this.api.submitStreamingRequest(listener, Service.LEVELONE_FOREX, Command.SUBS, symbol, new LevelOneForexFieldSelector().selectSymbol().selectBidPrice().selectAskPrice().selectLastPrice().getFieldsString());
 
 	        // Wait until data is received and unsubscribed
-	        while (!dataReceived.get()) {
-	            Thread.sleep(100); // Check every 100 milliseconds
-	        }
+	        awaitData(dataReceived);
 	    } catch (Exception e) {
             System.err.println(e.toString());
             Assert.fail("An error occurred during streaming: " + e.toString());	     
@@ -346,17 +350,14 @@ public class UnitTests {
 	
 	@Test
 	public void TestLevelTwoStreaming() {
-		if(!enableleveltwostreaming) {
-			return;
-		}
+		Assume.assumeTrue("Disabled by enableleveltwostreaming in this class", enableleveltwostreaming);
 	    AtomicBoolean dataReceived = new AtomicBoolean(false);
 	    String symbol = "AAPL";
 
 	    LevelTwoListener listener = new LevelTwoListener() {
 	        @Override
 	        public void onError(Exception e) {
-	            System.err.println(e.toString());
-	            Assert.fail("An error occurred during streaming: " + e.toString());	       
+	            streamError.compareAndSet(null, e);
 	        }
 
 	        @Override
@@ -368,7 +369,7 @@ public class UnitTests {
 	                try {
 	                    api.submitStreamingRequest(null, Service.NASDAQ_BOOK, Command.UNSUBS, symbol, null);
 	                } catch (Exception e) {
-	                    e.printStackTrace();
+	                    streamError.compareAndSet(null, e);
 	                }
 	                dataReceived.set(true);
 	            }
@@ -379,9 +380,7 @@ public class UnitTests {
 	        this.api.submitStreamingRequest(listener, Service.NASDAQ_BOOK, Command.SUBS, symbol, "0,1,2,3");
 
 	        // Wait until data is received and unsubscribed
-	        while (!dataReceived.get()) {
-	            Thread.sleep(100); // Check every 100 milliseconds
-	        }
+	        awaitData(dataReceived);
 	    } catch (Exception e) {
             System.err.println(e.toString());
             Assert.fail("An error occurred during streaming: " + e.toString());	     
@@ -390,9 +389,7 @@ public class UnitTests {
 	
 	@Test
 	public void TestChartEquityStreaming() {
-		if(!eanblechartequitystreaming) {
-			return;
-		}
+		Assume.assumeTrue("Disabled by eanblechartequitystreaming in this class", eanblechartequitystreaming);
 	    AtomicBoolean dataReceived = new AtomicBoolean(false);
 	    String symbol = "AAPL";
 
@@ -401,8 +398,7 @@ public class UnitTests {
 
 	        @Override
 	        public void onError(Exception e) {
-	            System.err.println(e.toString());
-	            Assert.fail("An error occurred during streaming: " + e.toString());	       
+	            streamError.compareAndSet(null, e);
 	        }
 
 	        @Override
@@ -417,7 +413,7 @@ public class UnitTests {
 	                try {
 	                    api.submitStreamingRequest(null, Service.CHART_EQUITY, Command.UNSUBS, symbol, null);
 	                } catch (Exception e) {
-	                    e.printStackTrace();
+	                    streamError.compareAndSet(null, e);
 	                }
 	                dataReceived.set(true);
 	            }
@@ -428,9 +424,7 @@ public class UnitTests {
 	        this.api.submitStreamingRequest(listener, Service.CHART_EQUITY, Command.SUBS, symbol, new ChartEquityFieldSelector().selectSymbol().selectClosePrice().getFieldsString());
 
 	        // Wait until data is received and unsubscribed
-	        while (!dataReceived.get()) {
-	            Thread.sleep(100); // Check every 100 milliseconds
-	        }
+	        awaitData(dataReceived);
 	    } catch (Exception e) {
             System.err.println(e.toString());
             Assert.fail("An error occurred during streaming: " + e.toString());	     
@@ -439,9 +433,7 @@ public class UnitTests {
 	
 	@Test
 	public void TestChartFutureStreaming() {
-		if(!eanblechartfuturestreaming) {
-			return;
-		}
+		Assume.assumeTrue("Disabled by eanblechartfuturestreaming in this class", eanblechartfuturestreaming);
 	    AtomicBoolean dataReceived = new AtomicBoolean(false);
 	    String symbol = "/ESM5";
 
@@ -450,8 +442,7 @@ public class UnitTests {
 
 	        @Override
 	        public void onError(Exception e) {
-	            System.err.println(e.toString());
-	            Assert.fail("An error occurred during streaming: " + e.toString());	       
+	            streamError.compareAndSet(null, e);
 	        }
 
 	        @Override
@@ -466,7 +457,7 @@ public class UnitTests {
 	                try {
 	                    api.submitStreamingRequest(null, Service.CHART_FUTURES, Command.UNSUBS, symbol, null);
 	                } catch (Exception e) {
-	                    e.printStackTrace();
+	                    streamError.compareAndSet(null, e);
 	                }
 	                dataReceived.set(true);
 	            }
@@ -477,9 +468,7 @@ public class UnitTests {
 	        this.api.submitStreamingRequest(listener, Service.CHART_FUTURES, Command.SUBS, symbol, new ChartFuturesFieldSelector().selectSymbol().selectClosePrice().getFieldsString());
 
 	        // Wait until data is received and unsubscribed
-	        while (!dataReceived.get()) {
-	            Thread.sleep(100); // Check every 100 milliseconds
-	        }
+	        awaitData(dataReceived);
 	    } catch (Exception e) {
             System.err.println(e.toString());
             Assert.fail("An error occurred during streaming: " + e.toString());	     
@@ -488,9 +477,7 @@ public class UnitTests {
 	
 	@Test
 	public void TestScreenerEquity() {
-		if(!enableequityscreenertest) {
-			return;
-		}
+		Assume.assumeTrue("Disabled by enableequityscreenertest in this class", enableequityscreenertest);
 	    AtomicBoolean dataReceived = new AtomicBoolean(false);
 	    String symbol = "$SPX_VOLUME_1";
 
@@ -499,22 +486,21 @@ public class UnitTests {
 
 	        @Override
 	        public void onError(Exception e) {
-	            System.err.println(e.toString());
-	            Assert.fail("An error occurred during streaming: " + e.toString());	       
+	            streamError.compareAndSet(null, e);
 	        }
 
 	        @Override
 	        public void onData(ScreenerResponse response) {
 	            if (!dataReceived.get()) {
-	                if (response.getItems().length == 0) {
-	    	            Assert.fail("Screener Items is empty.");	      
+	                if (response.getItems() == null || response.getItems().length == 0) {
+	    	            streamError.compareAndSet(null, new AssertionError("Screener items are empty"));
 	                }
 	                System.out.println(response.toString());
 
 	                try {
 	                    api.submitStreamingRequest(null, Service.SCREENER_EQUITY, Command.UNSUBS, symbol, null);
 	                } catch (Exception e) {
-	                    e.printStackTrace();
+	                    streamError.compareAndSet(null, e);
 	                }
 	                dataReceived.set(true);
 	            }
@@ -525,9 +511,7 @@ public class UnitTests {
 	        this.api.submitStreamingRequest(listener, Service.SCREENER_EQUITY, Command.SUBS, symbol, "1,2,3,4,5,6,7");
 
 	        // Wait until data is received and unsubscribed
-	        while (!dataReceived.get()) {
-	            Thread.sleep(100); // Check every 100 milliseconds
-	        }
+	        awaitData(dataReceived);
 	    } catch (Exception e) {
             System.err.println(e.toString());
             Assert.fail("An error occurred during streaming: " + e.toString());	     
@@ -536,9 +520,7 @@ public class UnitTests {
 	
 	@Test
 	public void TestScreenerOption() {
-		if(!enableoptionscreenertest) {
-			return;
-		}
+		Assume.assumeTrue("Disabled by enableoptionscreenertest in this class", enableoptionscreenertest);
 	    AtomicBoolean dataReceived = new AtomicBoolean(false);
 	    String symbol = "$SPX_VOLUME_1";
 
@@ -547,22 +529,21 @@ public class UnitTests {
 
 	        @Override
 	        public void onError(Exception e) {
-	            System.err.println(e.toString());
-	            Assert.fail("An error occurred during streaming: " + e.toString());	       
+	            streamError.compareAndSet(null, e);
 	        }
 
 	        @Override
 	        public void onData(ScreenerResponse response) {
 	            if (!dataReceived.get()) {
-	                if (response.getItems().length == 0) {
-	    	            Assert.fail("Screener Items is empty.");	      
+	                if (response.getItems() == null || response.getItems().length == 0) {
+	    	            streamError.compareAndSet(null, new AssertionError("Screener items are empty"));
 	                }
 	                System.out.println(response.toString());
 
 	                try {
 	                    api.submitStreamingRequest(null, Service.SCREENER_OPTION, Command.UNSUBS, symbol, null);
 	                } catch (Exception e) {
-	                    e.printStackTrace();
+	                    streamError.compareAndSet(null, e);
 	                }
 	                dataReceived.set(true);
 	            }
@@ -573,9 +554,7 @@ public class UnitTests {
 	        this.api.submitStreamingRequest(listener, Service.SCREENER_OPTION, Command.SUBS, symbol, "1,2,3,4,5,6,7");
 
 	        // Wait until data is received and unsubscribed
-	        while (!dataReceived.get()) {
-	            Thread.sleep(100); // Check every 100 milliseconds
-	        }
+	        awaitData(dataReceived);
 	    } catch (Exception e) {
             System.err.println(e.toString());
             Assert.fail("An error occurred during streaming: " + e.toString());	     
@@ -584,31 +563,28 @@ public class UnitTests {
 	
 	@Test
 	public void TestAccountActivity() {
-		if(!enableaccountactivitytest) {
-			return;
-		}
+		Assume.assumeTrue("Disabled by enableaccountactivitytest in this class", enableaccountactivitytest);
 	    AtomicBoolean dataReceived = new AtomicBoolean(false);
 
 	    AccountActivityListener listener = new AccountActivityListener() {
 
 	        @Override
 	        public void onError(Exception e) {
-	            System.err.println(e.toString());
-	            Assert.fail("An error occurred during streaming: " + e.toString());	       
+	            streamError.compareAndSet(null, e);
 	        }
 
 	        @Override
 	        public void onData(AccountActivityResponse response) {
 	            if (!dataReceived.get()) {
-	                if (!response.getMessageData().isEmpty()) {
-	    	            Assert.fail("Screener Items is empty.");	      
+	                if (response.getMessageType() == null || response.getMessageType().isEmpty()) {
+	    	            streamError.compareAndSet(null, new AssertionError("Account activity message has no message type"));
 	                }
 	                System.out.println(response.toString());
 
 	                try {
 	                    api.submitStreamingRequest(null, Service.ACCT_ACTIVITY, Command.UNSUBS, null, null);
 	                } catch (Exception e) {
-	                    e.printStackTrace();
+	                    streamError.compareAndSet(null, e);
 	                }
 	                dataReceived.set(true);
 	            }
@@ -619,9 +595,7 @@ public class UnitTests {
 	        this.api.submitStreamingRequest(listener, Service.ACCT_ACTIVITY, Command.SUBS, "Account Activity", "1,2,3,4");
 
 	        // Wait until data is received and unsubscribed
-	        while (!dataReceived.get()) {
-	            Thread.sleep(100); // Check every 100 milliseconds
-	        }
+	        awaitData(dataReceived);
 	    } catch (Exception e) {
             System.err.println(e.toString());
             Assert.fail("An error occurred during streaming: " + e.toString());	     

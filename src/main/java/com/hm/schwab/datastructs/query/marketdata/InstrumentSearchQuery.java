@@ -31,7 +31,9 @@ public class InstrumentSearchQuery {
 	}
 
 	public void addSymbol(String symbol) {
-		this.symbols.add(symbol);
+		if (symbol != null && !symbol.isBlank()) {
+			this.symbols.add(symbol.trim());
+		}
 	}
 
 	public Projection getProjection() {

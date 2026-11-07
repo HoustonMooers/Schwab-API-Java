@@ -5,9 +5,12 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
+// Schwab's "errors" entry has no assetMainType, so opt out of the base class's polymorphic type handling
+@JsonTypeInfo(use = JsonTypeInfo.Id.NONE)
 public class QuoteError extends QuoteResponseObject  {
     @JsonProperty("invalidCusips")
     public List<String> invalidCusips;

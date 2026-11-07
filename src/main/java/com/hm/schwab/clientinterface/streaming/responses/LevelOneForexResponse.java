@@ -124,7 +124,7 @@ public class LevelOneForexResponse extends Response {
     }
 
     public char getExchange() {
-        return (Character) dataMap.get("13");
+        return toChar(dataMap.get("13"));
     }
 
     // Description of the product

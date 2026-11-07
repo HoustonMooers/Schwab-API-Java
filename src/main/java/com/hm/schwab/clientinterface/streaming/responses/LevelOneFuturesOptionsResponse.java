@@ -63,7 +63,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public char getBidID() {
-        return (Character) dataMap.get("6");
+        return toChar(dataMap.get("6"));
     }
 
     // Exchange with the ask
@@ -72,7 +72,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public char getAskID() {
-        return (Character) dataMap.get("7");
+        return toChar(dataMap.get("7"));
     }
 
     // Aggregated contracts traded throughout the day, including pre/post market hours.
@@ -144,7 +144,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public char getLastID() {
-        return (Character) dataMap.get("15");
+        return toChar(dataMap.get("15"));
     }
 
     // Description of the product
@@ -258,7 +258,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public char getContractType() {
-        return (Character) dataMap.get("28");
+        return toChar(dataMap.get("28"));
     }
 
     public boolean hasSecurityStatus() {
@@ -274,7 +274,7 @@ public class LevelOneFuturesOptionsResponse extends Response {
     }
 
     public char getExchange() {
-        return (Character) dataMap.get("30");
+        return toChar(dataMap.get("30"));
     }
 
     // Display name of exchange

@@ -11,6 +11,7 @@ import com.hm.schwab.clientinterface.streaming.listeners.LevelOneFuturesListener
 import com.hm.schwab.clientinterface.streaming.listeners.LevelOneFuturesOptionsListener;
 import com.hm.schwab.clientinterface.streaming.listeners.LevelOneOptionsListener;
 import com.hm.schwab.clientinterface.streaming.listeners.LevelTwoListener;
+import com.hm.schwab.clientinterface.streaming.listeners.RawStreamListener;
 import com.hm.schwab.clientinterface.streaming.listeners.ScreenerListener;
 import com.hm.schwab.clientinterface.streaming.listeners.StreamListener;
 import com.hm.schwab.clientinterface.streaming.requests.StreamingRequest;
@@ -33,63 +34,170 @@ import org.java_websocket.handshake.ServerHandshake;
 
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
+/**
+ * Owns one Schwab streamer websocket: login, subscriptions, and routing of data to listeners.
+ * <p>
+ * If the connection drops after a successful login, the manager reconnects with backoff and re-sends the
+ * current subscriptions; listeners stay registered and are told about the drop through
+ * {@link StreamListener#onError(Exception)}. Requests submitted while reconnecting are recorded and sent
+ * with the replay. Reconnection stops after {@link #disconnect()}, when Schwab explicitly stops the stream,
+ * or after repeated failures; {@link #isClosed()} then returns true.
+ */
 public class StreamingManager {
+	private static final int CONNECT_TIMEOUT_SECONDS = 15;
+	private static final int LOGIN_TIMEOUT_SECONDS = 10;
+	private static final int MAX_RECONNECT_ATTEMPTS = 8;
+	private static final long MAX_RECONNECT_DELAY_SECONDS = 60;
+	private static final int HEARTBEAT_INTERVAL = 30; // seconds
+
+	// Schwab streamer response codes
+	private static final int CODE_SUCCESS = 0;
+	private static final int CODE_CLOSE_CONNECTION = 12;
+	private static final int CODE_STOP_STREAMING = 30;
+	private static final Set<Integer> SUCCESS_CODES = Set.of(CODE_SUCCESS, 26, 27, 28, 29);
+
+	private static final List<StreamTrafficListener> trafficListeners = new CopyOnWriteArrayList<>();
+
 	private final Authenticator authenticator;
 	private final UserPreference userPreference;
-	private WebSocketClient webSocketClient;
-	private final List<AccountActivityListener> accountactivitylisteners;
-	private final List<LevelOneEquitiesListener> leveloneequitieslisteners;
-	private final List<LevelOneOptionsListener> leveloneoptionslisteners;
-	private final List<LevelOneFuturesListener> levelonefutureslisteners;
-	private final List<LevelOneFuturesOptionsListener> levelonefuturesoptionslisteners;
-	private final List<LevelOneForexListener> leveloneforexlisteners;
-	private final List<LevelTwoListener> nyseleveltwolisteners;
-	private final List<LevelTwoListener> nasdaqleveltwolisteners;
-	private final List<LevelTwoListener> optionsleveltwolistener;
-	private final List<ChartEquityListener> chartequitylisteners;
-	private final List<ChartFuturesListener> chartfutureslisteners;
-	private final List<ScreenerListener> equityscreenerlisteners;	
-	private final List<ScreenerListener> optionsscreenerlistener;	
 	private final ObjectMapper objectMapper = new ObjectMapper();
-	private int requestid;
-	private CountDownLatch loginLatch;
-	private Exception loginException;
-	private ScheduledExecutorService heartbeatExecutor;
-	private static final int HEARTBEAT_INTERVAL = 30; // seconds
+	private final AtomicInteger requestid = new AtomicInteger();
+	// Populated for every service in the constructor and never structurally modified afterwards
+	private final Map<Service, List<StreamListener>> listeners = new EnumMap<>(Service.class);
+	// Guarded by this; replayed after a reconnect
+	private final Map<Service, Subscription> subscriptions = new EnumMap<>(Service.class);
+	private final ScheduledExecutorService scheduler;
+	// Orders the loggedIn/reconnecting transitions between the socket thread (close) and the connecting thread
+	private final Object stateLock = new Object();
+
+	private volatile WebSocketClient webSocketClient;
+	private volatile boolean loggedIn;
+	private volatile boolean reconnecting;
+	private volatile boolean closed;
+	private volatile boolean serverStopped;
+	private volatile int loginRequestId = -1;
+	private volatile CountDownLatch loginLatch;
+	private volatile Exception loginException;
+	private volatile Exception lastSocketError;
+
+	private static final class Subscription {
+		final Set<String> keys = new LinkedHashSet<>();
+		String fields;
+	}
+
+	/** Registers an observer of raw websocket traffic for all streaming connections. */
+	public static void addTrafficListener(StreamTrafficListener listener) {
+		trafficListeners.add(listener);
+	}
+
+	public static void removeTrafficListener(StreamTrafficListener listener) {
+		trafficListeners.remove(listener);
+	}
+
+	private static void notifyTraffic(boolean outgoing, String message) {
+		for (StreamTrafficListener l : trafficListeners) {
+			try {
+				l.onMessage(outgoing, message);
+			} catch (RuntimeException e) {
+				e.printStackTrace();
+			}
+		}
+	}
+
+	private static void notifyClosed(int code, String reason, boolean remote) {
+		for (StreamTrafficListener l : trafficListeners) {
+			try {
+				l.onClosed(code, reason, remote);
+			} catch (RuntimeException e) {
+				e.printStackTrace();
+			}
+		}
+	}
+
+	private void send(String message) {
+		WebSocketClient client = webSocketClient;
+		if (client == null || !client.isOpen()) {
+			throw new IllegalStateException("The streaming connection is not open");
+		}
+		notifyTraffic(true, message);
+		client.send(message);
+	}
 
 	public StreamingManager(Authenticator authenticator, UserPreference userPreference) throws Exception {
 		this.authenticator = authenticator;
 		this.userPreference = userPreference;
-		this.heartbeatExecutor = Executors.newSingleThreadScheduledExecutor();
-		this.accountactivitylisteners = new CopyOnWriteArrayList<>();
-		this.leveloneequitieslisteners = new CopyOnWriteArrayList<>();
-		this.leveloneoptionslisteners = new CopyOnWriteArrayList<>();
-		this.levelonefutureslisteners = new CopyOnWriteArrayList<>();
-		this.levelonefuturesoptionslisteners = new CopyOnWriteArrayList<>();
-		this.leveloneforexlisteners = new CopyOnWriteArrayList<>();
-		this.chartequitylisteners = new CopyOnWriteArrayList<>();
-		this.chartfutureslisteners = new CopyOnWriteArrayList<>();
-		this.equityscreenerlisteners = new CopyOnWriteArrayList<>();
-		this.optionsscreenerlistener = new CopyOnWriteArrayList<>();
-		this.nyseleveltwolisteners = new CopyOnWriteArrayList<>();
-		this.nasdaqleveltwolisteners = new CopyOnWriteArrayList<>();
-		this.optionsleveltwolistener = new CopyOnWriteArrayList<>();
-		connect();
+		for (Service service : Service.values()) {
+			listeners.put(service, new CopyOnWriteArrayList<>());
+		}
+		this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+			Thread t = new Thread(r, "schwab-streaming-reconnect");
+			t.setDaemon(true);
+			return t;
+		});
+		try {
+			connectAndLogin();
+		} catch (Exception e) {
+			closed = true;
+			scheduler.shutdownNow();
+			throw e;
+		}
 	}
 
-	private void connect() throws Exception {
-		StreamerInfo streamerInfo = userPreference.streamerInfo.get(0);
+	private StreamerInfo streamerInfo() {
+		if (userPreference == null || userPreference.streamerInfo == null || userPreference.streamerInfo.isEmpty()) {
+			throw new IllegalStateException("User preferences contain no streamer info");
+		}
+		return userPreference.streamerInfo.get(0);
+	}
+
+	private void connectAndLogin() throws Exception {
+		StreamerInfo streamerInfo = streamerInfo();
 		URI uri = new URI(streamerInfo.streamerSocketUrl);
-		webSocketClient = new WebSocketClient(uri) {
+		loggedIn = false;
+		lastSocketError = null;
+		loginException = null;
+		loginLatch = new CountDownLatch(1);
+		WebSocketClient client = createClient(uri);
+		webSocketClient = client;
+		try {
+			if (!client.connectBlocking(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+				throw new StreamingException("Could not connect to the Schwab streamer at " + uri, -1, lastSocketError);
+			}
+			login(streamerInfo);
+			waitForLogin();
+			synchronized (stateLock) {
+				// A close that raced the login reply has already run handleClose, which ignored it as not logged in
+				if (!client.isOpen()) {
+					throw new StreamingException("Streaming connection closed during login", -1, lastSocketError);
+				}
+				loggedIn = true;
+			}
+		} catch (Exception e) {
+			// Don't leak the socket (and its non-daemon threads) when connect or login fails
+			client.close();
+			throw e;
+		}
+	}
+
+	private WebSocketClient createClient(URI uri) {
+		return new WebSocketClient(uri) {
 			@Override
 			public void onOpen(ServerHandshake handshake) {
 				System.out.println("WebSocket connected");
@@ -97,232 +205,304 @@ public class StreamingManager {
 
 			@Override
 			public void onMessage(String message) {
-				try {
-					Map<String, Object> responseMap = objectMapper.readValue(message, Map.class);
-
-					// Handle "response" messages (e.g., login or subscription responses)
-					List<Map<String, Object>> responses = (List<Map<String, Object>>) responseMap.get("response");
-					if (responses != null) {
-						for (Map<String, Object> resp : responses) {
-							String requestId = (String) resp.get("requestid");
-							if (requestId != null && Integer.parseInt(requestId) == requestid) {
-								// Handle login response
-								Map<String, Object> content = (Map<String, Object>) resp.get("content");
-								int code = (int) content.get("code");
-								if (code == 0) {
-									loginLatch.countDown(); // Login successful
-									requestid++;
-								} else {
-									String msg = (String) content.get("msg");
-									loginException = new Exception("Login failed: " + msg);
-									loginLatch.countDown();
-								}
-							} else {
-								// Handle other responses (e.g., subscription confirmations)
-//								for (StreamingListener listener : accountactivitylisteners) {
-//									listener.onAccountActivity(message); // Could refine based on service
-//								}
-							}
-						}
-						return; // Exit after handling responses
-					}
-
-					// Handle "data" messages (real-time updates)
-					List<Map<String, Object>> data = (List<Map<String, Object>>) responseMap.get("data");
-					if (data != null) {
-						for(Map<String, Object> datapoint : data) {
-							long timestamp = (long) datapoint.get("timestamp");
-							String service = (String) datapoint.get("service");
-							List<Map<String, Object>> listofdata = (List<Map<String, Object>>) datapoint.get("content");
-							for(Map<String, Object> dt : listofdata) {
-								routeDataToListeners(dt, service, timestamp);
-							}
-						}
-						return; // Exit after handling data
-					}
-
-					// Handle "notify" messages (e.g., heartbeats)
-					List<Map<String, Object>> notify = (List<Map<String, Object>>) responseMap.get("notify");
-					if (notify != null) {
-						for (Map<String, Object> notifyItem : notify) {
-							if (notifyItem.containsKey("heartbeat")) {
-								//System.out.println("Heartbeat received: " + notifyItem.get("heartbeat"));
-							}
-						}
-						return; // Exit after handling notify
-					}
-
-				} catch (Exception e) {
-					e.printStackTrace();
+				if (this == webSocketClient) {
+					handleMessage(message);
 				}
 			}
 
 			@Override
 			public void onClose(int code, String reason, boolean remote) {
-				System.out.println("WebSocket closed: " + reason);
-				if (loginLatch != null) {
-					loginLatch.countDown();
+				if (this == webSocketClient) {
+					handleClose(code, reason, remote);
 				}
-				StreamingManager.this.webSocketClient = null;
 			}
 
 			@Override
 			public void onError(Exception ex) {
+				if (this == webSocketClient) {
+					lastSocketError = ex;
+				}
 				System.out.println(ex.toString());
 			}
 		};
-		webSocketClient.connectBlocking();
-		login();
-		waitForLogin();
 	}
-	
-	private void routeDataToListeners(Map<String, Object> data, String service, long timestamp) {
+
+	private void handleMessage(String message) {
+		notifyTraffic(false, message);
+		Map<String, Object> root;
+		try {
+			root = objectMapper.readValue(message, Map.class);
+		} catch (Exception e) {
+			System.err.println("Unparseable streaming message: " + e.getMessage());
+			return;
+		}
+		for (Map<String, Object> response : maps(root.get("response"))) {
+			handleResponse(response);
+		}
+		for (Map<String, Object> notify : maps(root.get("notify"))) {
+			handleNotify(notify);
+		}
+		for (Map<String, Object> datapoint : maps(root.get("data"))) {
+			handleData(datapoint);
+		}
+	}
+
+	private void handleResponse(Map<String, Object> response) {
+		String command = String.valueOf(response.get("command"));
+		Map<String, Object> content = map(response.get("content"));
+		if (!(content.get("code") instanceof Number number)) {
+			return;
+		}
+		int code = number.intValue();
+		String msg = String.valueOf(content.get("msg"));
+
+		if ("LOGIN".equals(command) && parseId(response.get("requestid")) == loginRequestId) {
+			if (code != CODE_SUCCESS) {
+				loginException = new StreamingException("Login failed: " + msg, code);
+			}
+			loginLatch.countDown();
+			return;
+		}
+		if (code == CODE_CLOSE_CONNECTION || code == CODE_STOP_STREAMING) {
+			serverStopped = true;
+			notifyAllListeners(new StreamingException("Schwab stopped the stream: " + msg, code));
+			return;
+		}
+		if (!SUCCESS_CODES.contains(code)) {
+			Object service = response.get("service");
+			StreamingException error = new StreamingException(service + " " + command + " failed: " + msg, code);
+			Service svc = toService(service);
+			if (svc != null) {
+				notifyListeners(listeners.get(svc), error);
+			} else {
+				System.err.println(error.getMessage());
+			}
+		}
+	}
+
+	private void handleNotify(Map<String, Object> notify) {
+		Map<String, Object> content = map(notify.get("content"));
+		if (content.get("code") instanceof Number number) {
+			int code = number.intValue();
+			if (code == CODE_CLOSE_CONNECTION || code == CODE_STOP_STREAMING) {
+				serverStopped = true;
+				notifyAllListeners(new StreamingException("Schwab stopped the stream: " + content.get("msg"), code));
+			}
+		}
+	}
+
+	private void handleData(Map<String, Object> datapoint) {
+		Service service = toService(datapoint.get("service"));
+		if (service == null) {
+			System.err.println("Unknown streaming service: " + datapoint.get("service"));
+			return;
+		}
+		long timestamp = datapoint.get("timestamp") instanceof Number n ? n.longValue() : System.currentTimeMillis();
+		List<StreamListener> targets = listeners.get(service);
+		for (Map<String, Object> item : maps(datapoint.get("content"))) {
+			deliver(service, targets, item, timestamp);
+		}
+	}
+
+	// One failing listener or malformed item must not stop delivery to the others
+	private static void deliver(Service service, List<StreamListener> targets, Map<String, Object> item, long timestamp) {
+		Object response = null;
+		RuntimeException parseError = null;
+		for (StreamListener listener : targets) {
+			try {
+				if (listener instanceof RawStreamListener raw) {
+					raw.onData(item);
+					continue;
+				}
+				if (response == null && parseError == null) {
+					try {
+						response = createResponse(service, item, timestamp);
+					} catch (RuntimeException e) {
+						parseError = e;
+					}
+				}
+				if (parseError != null) {
+					safeOnError(listener, parseError);
+				} else {
+					dispatch(service, listener, response);
+				}
+			} catch (RuntimeException e) {
+				safeOnError(listener, e);
+			}
+		}
+	}
+
+	private static Object createResponse(Service service, Map<String, Object> item, long timestamp) {
+		return switch (service) {
+			case LEVELONE_EQUITIES -> new LevelOneEquitiesResponse(item, timestamp);
+			case LEVELONE_OPTIONS -> new LevelOneOptionsResponse(item, timestamp);
+			case LEVELONE_FUTURES -> new LevelOneFuturesResponse(item, timestamp);
+			case LEVELONE_FUTURES_OPTIONS -> new LevelOneFuturesOptionsResponse(item, timestamp);
+			case LEVELONE_FOREX -> new LevelOneForexResponse(item, timestamp);
+			case NYSE_BOOK, NASDAQ_BOOK, OPTIONS_BOOK -> new LevelTwoResponse(item, timestamp);
+			case CHART_EQUITY -> new ChartEquityResponse(item, timestamp);
+			case CHART_FUTURES -> new ChartFuturesResponse(item, timestamp);
+			case SCREENER_EQUITY, SCREENER_OPTION -> new ScreenerResponse(item, timestamp);
+			case ACCT_ACTIVITY -> new AccountActivityResponse(item, timestamp);
+		};
+	}
+
+	private static void dispatch(Service service, StreamListener listener, Object response) {
 		switch (service) {
-		case "LEVELONE_EQUITIES":
-			processLevelOneEquities(data, timestamp);
-			break;
-		case "LEVELONE_OPTIONS":
-			processLevelOneOptions(data, timestamp);
-			break;
-		case "LEVELONE_FUTURES":
-			processLevelOneFutures(data, timestamp);
-			break;
-		case "LEVELONE_FUTURES_OPTIONS":
-			processLevelOneFuturesOptions(data, timestamp);
-			break;
-		case "LEVELONE_FOREX":
-			processLevelOneForex(data, timestamp);
-			break;
-		case "NYSE_BOOK":
-			processNYSEBook(data, timestamp);
-			break;
-		case "NASDAQ_BOOK":
-			processNasdaqBook(data, timestamp);
-			break;
-		case "OPTIONS_BOOK":
-			processOptionsBook(data, timestamp);
-			break;
-		case "CHART_EQUITY":
-			processChartEquity(data, timestamp);
-			break;
-		case "CHART_FUTURES":
-			processChartFutures(data, timestamp);
-			break;
-		case "SCREENER_EQUITY":
-			processScreenerEquity(data, timestamp);
-			break;
-		case "SCREENER_OPTION":
-			processScreenerOption(data, timestamp);
-			break;
-		case "ACCT_ACTIVITY":
-			processAccountActivity(data, timestamp);
-			break;
-		default:
-			throw new RuntimeException("Unknown service");
+			case LEVELONE_EQUITIES -> ((LevelOneEquitiesListener) listener).onData((LevelOneEquitiesResponse) response);
+			case LEVELONE_OPTIONS -> ((LevelOneOptionsListener) listener).onData((LevelOneOptionsResponse) response);
+			case LEVELONE_FUTURES -> ((LevelOneFuturesListener) listener).onData((LevelOneFuturesResponse) response);
+			case LEVELONE_FUTURES_OPTIONS -> ((LevelOneFuturesOptionsListener) listener).onData((LevelOneFuturesOptionsResponse) response);
+			case LEVELONE_FOREX -> ((LevelOneForexListener) listener).onData((LevelOneForexResponse) response);
+			case NYSE_BOOK, NASDAQ_BOOK, OPTIONS_BOOK -> ((LevelTwoListener) listener).onData((LevelTwoResponse) response);
+			case CHART_EQUITY -> ((ChartEquityListener) listener).onData((ChartEquityResponse) response);
+			case CHART_FUTURES -> ((ChartFuturesListener) listener).onData((ChartFuturesResponse) response);
+			case SCREENER_EQUITY, SCREENER_OPTION -> ((ScreenerListener) listener).onData((ScreenerResponse) response);
+			case ACCT_ACTIVITY -> ((AccountActivityListener) listener).onData((AccountActivityResponse) response);
 		}
 	}
 
-	private void processAccountActivity(Map<String, Object> data, long timestamp) {
-		AccountActivityResponse screenerresponse = new AccountActivityResponse(data, timestamp);
-		for(AccountActivityListener listener : accountactivitylisteners) {
-			listener.onData(screenerresponse);
+	private static Class<? extends StreamListener> listenerType(Service service) {
+		return switch (service) {
+			case LEVELONE_EQUITIES -> LevelOneEquitiesListener.class;
+			case LEVELONE_OPTIONS -> LevelOneOptionsListener.class;
+			case LEVELONE_FUTURES -> LevelOneFuturesListener.class;
+			case LEVELONE_FUTURES_OPTIONS -> LevelOneFuturesOptionsListener.class;
+			case LEVELONE_FOREX -> LevelOneForexListener.class;
+			case NYSE_BOOK, NASDAQ_BOOK, OPTIONS_BOOK -> LevelTwoListener.class;
+			case CHART_EQUITY -> ChartEquityListener.class;
+			case CHART_FUTURES -> ChartFuturesListener.class;
+			case SCREENER_EQUITY, SCREENER_OPTION -> ScreenerListener.class;
+			case ACCT_ACTIVITY -> AccountActivityListener.class;
+		};
+	}
+
+	private static void safeOnError(StreamListener listener, Exception e) {
+		try {
+			listener.onError(e);
+		} catch (RuntimeException ex) {
+			ex.printStackTrace();
 		}
 	}
 
-	private void processScreenerOption(Map<String, Object> data, long timestamp) {
-		ScreenerResponse screenerresponse = new ScreenerResponse(data, timestamp);
-		for(ScreenerListener listener : optionsscreenerlistener) {
-			listener.onData(screenerresponse);
+	private static void notifyListeners(List<StreamListener> targets, Exception e) {
+		for (StreamListener listener : targets) {
+			safeOnError(listener, e);
 		}
 	}
 
-	private void processScreenerEquity(Map<String, Object> data, long timestamp) {
-		ScreenerResponse screenerresponse = new ScreenerResponse(data, timestamp);
-		for(ScreenerListener listener : equityscreenerlisteners) {
-			listener.onData(screenerresponse);
+	private void notifyAllListeners(Exception e) {
+		Set<StreamListener> notified = Collections.newSetFromMap(new IdentityHashMap<>());
+		for (List<StreamListener> targets : listeners.values()) {
+			for (StreamListener listener : targets) {
+				if (notified.add(listener)) {
+					safeOnError(listener, e);
+				}
+			}
 		}
 	}
 
-	private void processChartFutures(Map<String, Object> data, long timestamp) {
-		ChartFuturesResponse chartfuturesresponse = new ChartFuturesResponse(data, timestamp);
-		for(ChartFuturesListener listener : chartfutureslisteners) {
-			listener.onData(chartfuturesresponse);
-		}	
-	}
-
-	private void processChartEquity(Map<String, Object> data, long timestamp) {
-		ChartEquityResponse chartequityresponse = new ChartEquityResponse(data, timestamp);
-		for(ChartEquityListener listener : chartequitylisteners) {
-			listener.onData(chartequityresponse);
-		}	
-	}
-
-	private void processOptionsBook(Map<String, Object> data, long timestamp) {
-		LevelTwoResponse leveltworesponse = new LevelTwoResponse(data, timestamp);
-		for(LevelTwoListener listener : optionsleveltwolistener) {
-			listener.onData(leveltworesponse);
+	private void handleClose(int code, String reason, boolean remote) {
+		System.out.println("WebSocket closed: " + reason);
+		notifyClosed(code, reason, remote);
+		CountDownLatch latch = loginLatch;
+		if (latch != null && latch.getCount() > 0) {
+			// Without this, waitForLogin would treat a close during login as success
+			loginException = new StreamingException("Streaming connection closed before login completed: " + describe(code, reason), code, lastSocketError);
+			latch.countDown();
+		}
+		boolean wasLoggedIn;
+		boolean reconnect;
+		synchronized (stateLock) {
+			wasLoggedIn = loggedIn;
+			reconnect = wasLoggedIn && !closed && !serverStopped && !reconnecting;
+			if (reconnect) {
+				// Set before clearing loggedIn so submitStreamingRequest never sees the connection as dead
+				reconnecting = true;
+			}
+			loggedIn = false;
+		}
+		if (!wasLoggedIn || closed) {
+			return; // login failures are reported by connectAndLogin; disconnect() is intentional
+		}
+		if (serverStopped) {
+			closed = true;
+			notifyAllListeners(new StreamingException("Schwab closed the streaming connection: " + describe(code, reason), code));
+			return;
+		}
+		if (reconnect) {
+			notifyAllListeners(new StreamingException("Streaming connection lost (" + describe(code, reason) + "); reconnecting", code, lastSocketError));
+			scheduleReconnect(1);
 		}
 	}
 
-	private void processNasdaqBook(Map<String, Object> data, long timestamp) {
-		LevelTwoResponse leveltworesponse = new LevelTwoResponse(data, timestamp);
-		for(LevelTwoListener listener : nasdaqleveltwolisteners) {
-			listener.onData(leveltworesponse);
+	private static String describe(int code, String reason) {
+		return (reason == null || reason.isBlank()) ? "code " + code : reason + " (code " + code + ")";
+	}
+
+	private void scheduleReconnect(int attempt) {
+		long delay = Math.min(MAX_RECONNECT_DELAY_SECONDS, 1L << Math.min(attempt - 1, 6));
+		try {
+			scheduler.schedule(() -> reconnect(attempt), delay, TimeUnit.SECONDS);
+		} catch (RejectedExecutionException e) {
+			reconnecting = false; // disconnect() shut the scheduler down
 		}
 	}
 
-	private void processNYSEBook(Map<String, Object> data, long timestamp) {
-		LevelTwoResponse leveltworesponse = new LevelTwoResponse(data, timestamp);
-		for(LevelTwoListener listener : nyseleveltwolisteners) {
-			listener.onData(leveltworesponse);
-		}	
-	}
-
-	private void processLevelOneForex(Map<String, Object> data, long timestamp) {
-		LevelOneForexResponse forexresponse = new LevelOneForexResponse(data, timestamp);
-		for(LevelOneForexListener listener : leveloneforexlisteners) {
-			listener.onData(forexresponse);
-		}	
-	}
-
-	private void processLevelOneFuturesOptions(Map<String, Object> data, long timestamp) {
-		LevelOneFuturesOptionsResponse fopresponse = new LevelOneFuturesOptionsResponse(data, timestamp);
-		for(LevelOneFuturesOptionsListener listener : levelonefuturesoptionslisteners) {
-			listener.onData(fopresponse);
-		}				
-	}
-
-	private void processLevelOneFutures(Map<String, Object> data, long timestamp) {
-		LevelOneFuturesResponse eqr = new LevelOneFuturesResponse(data, timestamp);
-		for(LevelOneFuturesListener listener : levelonefutureslisteners) {
-			listener.onData(eqr);
+	private void reconnect(int attempt) {
+		if (closed) {
+			reconnecting = false;
+			return;
+		}
+		try {
+			connectAndLogin();
+			replaySubscriptions();
+			boolean dropped;
+			synchronized (stateLock) {
+				// If the new socket already dropped, handleClose saw reconnecting=true and left the retry to us
+				dropped = !loggedIn;
+				if (!dropped) {
+					reconnecting = false;
+				}
+			}
+			if (dropped) {
+				throw new StreamingException("Streaming connection dropped while resubscribing");
+			}
+			if (closed) {
+				webSocketClient.close();
+			}
+		} catch (InterruptedException e) {
+			reconnecting = false;
+			Thread.currentThread().interrupt();
+		} catch (Exception e) {
+			if (closed) {
+				reconnecting = false;
+			} else if (attempt >= MAX_RECONNECT_ATTEMPTS || serverStopped) {
+				closed = true;
+				reconnecting = false;
+				notifyAllListeners(new StreamingException("Could not reconnect to the Schwab streamer after " + attempt + " attempts", -1, e));
+			} else {
+				scheduleReconnect(attempt + 1);
+			}
 		}
 	}
 
-	private void processLevelOneOptions(Map<String, Object> data, long timestamp) {
-		LevelOneOptionsResponse eqr = new LevelOneOptionsResponse(data, timestamp);
-		for(LevelOneOptionsListener listener : leveloneoptionslisteners) {
-			listener.onData(eqr);
+	private synchronized void replaySubscriptions() throws JsonProcessingException {
+		StreamerInfo streamerInfo = streamerInfo();
+		for (Map.Entry<Service, Subscription> entry : subscriptions.entrySet()) {
+			Subscription sub = entry.getValue();
+			String keys = sub.keys.isEmpty() ? null : String.join(",", sub.keys);
+			send(StreamingRequest.GetStreamingRequest(entry.getKey(), requestid.getAndIncrement(), streamerInfo, Command.SUBS, keys, sub.fields, objectMapper));
 		}
 	}
 
-	private void processLevelOneEquities(Map<String, Object> data, long timestamp) {
-		LevelOneEquitiesResponse eqr = new LevelOneEquitiesResponse(data, timestamp);
-		for(LevelOneEquitiesListener listener : leveloneequitieslisteners) {
-			listener.onData(eqr);
-		}
-	}
-
-	private void login() throws Exception {        
-		requestid++;
-		loginLatch = new CountDownLatch(1);
-		loginException = null;
-
-		StreamerInfo streamerInfo = userPreference.streamerInfo.get(0);
+	private void login(StreamerInfo streamerInfo) throws Exception {
+		int id = requestid.getAndIncrement();
+		loginRequestId = id;
 
 		Map<String, Object> parammap = new HashMap<>();
 		parammap.put("service", "ADMIN");
-		parammap.put("requestid", Integer.toString(requestid));
+		parammap.put("requestid", Integer.toString(id));
 		parammap.put("command", "LOGIN");
 		parammap.put("SchwabClientCustomerId", streamerInfo.schwabClientCustomerId);
 		parammap.put("SchwabClientCorrelId", streamerInfo.schwabClientCorrelId);
@@ -337,21 +517,22 @@ public class StreamingManager {
 		requestlist.add(parammap);
 		requestRoot.put("requests", requestlist);
 		String jsonRequest = objectMapper.writeValueAsString(requestRoot);
-		webSocketClient.send(jsonRequest);
+		send(jsonRequest);
 	}
 
 	private void waitForLogin() throws Exception {
-		if (!loginLatch.await(10, TimeUnit.SECONDS)) {
-			throw new Exception("Login timed out");
+		if (!loginLatch.await(LOGIN_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+			throw new StreamingException("Streaming login timed out");
 		}
-		if (loginException != null) {
-			throw loginException;
+		Exception e = loginException;
+		if (e != null) {
+			throw e;
 		}
 		//startHeartbeat(); // Start heartbeat after successful login
 	}
 
 	private void startHeartbeat() {
-		heartbeatExecutor.scheduleAtFixedRate(() -> {
+		scheduler.scheduleAtFixedRate(() -> {
 			if (isConnected()) {
 				sendHeartbeat();
 			}
@@ -362,11 +543,11 @@ public class StreamingManager {
 		try {
 			Map<String, Object> heartbeatRequest = new HashMap<>();
 			heartbeatRequest.put("service", "ADMIN");
-			heartbeatRequest.put("requestid", Integer.toString(requestid++));
+			heartbeatRequest.put("requestid", Integer.toString(requestid.getAndIncrement()));
 			heartbeatRequest.put("command", "QOS");
-			heartbeatRequest.put("SchwabClientCustomerId", userPreference.streamerInfo.get(0).schwabClientCustomerId);
-			heartbeatRequest.put("SchwabClientCorrelId", userPreference.streamerInfo.get(0).schwabClientCorrelId);
-			
+			heartbeatRequest.put("SchwabClientCustomerId", streamerInfo().schwabClientCustomerId);
+			heartbeatRequest.put("SchwabClientCorrelId", streamerInfo().schwabClientCorrelId);
+
 			Map<String, Object> parameters = new HashMap<>();
 			parameters.put("qoslevel", "0"); // Basic quality of service
 			heartbeatRequest.put("parameters", parameters);
@@ -375,221 +556,181 @@ public class StreamingManager {
 			List<Map<String, Object>> requestList = new ArrayList<>();
 			requestList.add(heartbeatRequest);
 			requestRoot.put("requests", requestList);
-			
+
 			String jsonRequest = objectMapper.writeValueAsString(requestRoot);
-			webSocketClient.send(jsonRequest);
-			
+			send(jsonRequest);
+
 			System.out.println("Heartbeat sent");
 		} catch (Exception e) {
 			System.err.println("Failed to send heartbeat: " + e.getMessage());
 		}
 	}
 
+	/**
+	 * Sends a streaming command. For SUBS/ADD the listener is registered (before sending, so the initial
+	 * full snapshot is not missed). UNSUBS removes only the given keys; the service's listeners are dropped
+	 * once no keys remain. An UNSUBS with no keys unsubscribes every key of the service.
+	 *
+	 * @throws IllegalStateException if the connection is closed and not reconnecting
+	 */
 	public void submitStreamingRequest(StreamListener listener, Service service, Command command, String keys, String fields) throws JsonProcessingException {
-		StreamerInfo streamerInfo = userPreference.streamerInfo.get(0);
-		String requeststr = StreamingRequest.GetStreamingRequest(service, requestid++, streamerInfo, command, keys, fields, objectMapper);
-		webSocketClient.send(requeststr);
-		if(command == Command.SUBS || command == Command.ADD) {
-			addStreamListener(service, listener);
+		Objects.requireNonNull(service, "service");
+		Objects.requireNonNull(command, "command");
+		boolean subscribing = command == Command.SUBS || command == Command.ADD;
+		if (subscribing && listener != null && !(listener instanceof RawStreamListener) && !listenerType(service).isInstance(listener)) {
+			throw new IllegalArgumentException(service + " requires a " + listenerType(service).getSimpleName());
 		}
-		else if(command == Command.UNSUBS) {
-			removeStreamListeners(service);
+		synchronized (this) {
+			if (closed) {
+				throw new IllegalStateException("This streaming session is closed");
+			}
+			boolean registered = subscribing && listener != null && addStreamListener(service, listener);
+			try {
+				if (loggedIn) {
+					send(StreamingRequest.GetStreamingRequest(service, requestid.getAndIncrement(), streamerInfo(), command, keys, fields, objectMapper));
+				} else if (!reconnecting) {
+					throw new IllegalStateException("The streaming connection is not open");
+				}
+			} catch (JsonProcessingException | RuntimeException e) {
+				if (registered) {
+					listeners.get(service).remove(listener);
+				}
+				throw e;
+			}
+			track(service, command, keys, fields);
 		}
 	}
 
-	private void removeStreamListeners(Service service) {
-        switch (service) {
-        case ACCT_ACTIVITY:
-        	accountactivitylisteners.clear();
-        	break;
-        case LEVELONE_EQUITIES:
-    		leveloneequitieslisteners.clear();
-            break;
-        case LEVELONE_OPTIONS:
-        	leveloneoptionslisteners.clear();
-            break;
-        case LEVELONE_FUTURES:
-            levelonefutureslisteners.clear();
-            break;
-        case LEVELONE_FUTURES_OPTIONS:
-        	levelonefuturesoptionslisteners.clear();
-            break;
-        case LEVELONE_FOREX:
-            leveloneforexlisteners.clear();
-            break;
-        case NYSE_BOOK:
-            nyseleveltwolisteners.clear();
-            break;
-        case NASDAQ_BOOK:
-            nasdaqleveltwolisteners.clear();
-            break;
-        case OPTIONS_BOOK:
-            optionsleveltwolistener.clear();
-            break;
-        case CHART_EQUITY:
-            chartequitylisteners.clear();
-            break;
-        case CHART_FUTURES:
-            chartfutureslisteners.clear();
-            break;
-        case SCREENER_EQUITY:
-            equityscreenerlisteners.clear();
-            break;
-        case SCREENER_OPTION:
-            optionsscreenerlistener.clear();
-            break;
-        default:
-            System.out.println("Unknown service: " + service);
-            // Handle unknown service
-            break;
-    }
+	/** Stops delivering data for the service to the listener without changing the subscription. */
+	public void removeStreamListener(Service service, StreamListener listener) {
+		listeners.get(service).removeIf(cur -> cur == listener);
 	}
 
-	private void addStreamListener(Service service, StreamListener listener) {
-	        switch (service) {
-	            case LEVELONE_EQUITIES:
-	            	LevelOneEquitiesListener newlistener = (LevelOneEquitiesListener) listener;
-	        		for(LevelOneEquitiesListener cur : leveloneequitieslisteners) {
-	        			if(cur == newlistener) {
-	        				return;
-	        			}
-	        		}
-	        		leveloneequitieslisteners.add(newlistener);
-	                break;
-	            case LEVELONE_OPTIONS:
-	            	LevelOneOptionsListener newlisteneroptions = (LevelOneOptionsListener) listener;
-	        		for(LevelOneOptionsListener cur : leveloneoptionslisteners) {
-	        			if(cur == newlisteneroptions) {
-	        				return;
-	        			}
-	        		}
-	        		leveloneoptionslisteners.add(newlisteneroptions);
-	                break;
-	            case LEVELONE_FUTURES:
-	            	LevelOneFuturesListener newlistenerfutures = (LevelOneFuturesListener) listener;
-	        		for(LevelOneFuturesListener cur : levelonefutureslisteners) {
-	        			if(cur == newlistenerfutures) {
-	        				return;
-	        			}
-	        		}
-	        		levelonefutureslisteners.add(newlistenerfutures);
-	                break;
-	            case LEVELONE_FUTURES_OPTIONS:
-	            	LevelOneFuturesOptionsListener newlistenerfuturesoptions = (LevelOneFuturesOptionsListener) listener;
-	        		for(LevelOneFuturesOptionsListener cur : levelonefuturesoptionslisteners) {
-	        			if(cur == newlistenerfuturesoptions) {
-	        				return;
-	        			}
-	        		}
-	        		levelonefuturesoptionslisteners.add(newlistenerfuturesoptions);
-	                break;
-	            case LEVELONE_FOREX:
-	            	LevelOneForexListener newlistenerforex = (LevelOneForexListener) listener;
-	        		for(LevelOneForexListener cur : leveloneforexlisteners) {
-	        			if(cur == newlistenerforex) {
-	        				return;
-	        			}
-	        		}
-	        		leveloneforexlisteners.add(newlistenerforex);
-	                break;
-	            case NYSE_BOOK:
-	            	LevelTwoListener leveltwonyselistener = (LevelTwoListener) listener;
-	        		for(LevelTwoListener cur : this.nyseleveltwolisteners) {
-	        			if(cur == leveltwonyselistener) {
-	        				return;
-	        			}
-	        		}
-	        		nyseleveltwolisteners.add(leveltwonyselistener);
-	                break;
-	            case NASDAQ_BOOK:
-	            	LevelTwoListener leveltwonasdaqlistener = (LevelTwoListener) listener;
-	        		for(LevelTwoListener cur : this.nasdaqleveltwolisteners) {
-	        			if(cur == leveltwonasdaqlistener) {
-	        				return;
-	        			}
-	        		}
-	        		nasdaqleveltwolisteners.add(leveltwonasdaqlistener);
-	                break;
-	            case OPTIONS_BOOK:
-	            	LevelTwoListener leveltwooptionslistener = (LevelTwoListener) listener;
-	        		for(LevelTwoListener cur : this.optionsleveltwolistener) {
-	        			if(cur == leveltwooptionslistener) {
-	        				return;
-	        			}
-	        		}
-	        		optionsleveltwolistener.add(leveltwooptionslistener);
-	                break;
-	            case CHART_EQUITY:
-	            	ChartEquityListener newchartequitylistener = (ChartEquityListener) listener;
-	        		for(ChartEquityListener cur : chartequitylisteners) {
-	        			if(cur == newchartequitylistener) {
-	        				return;
-	        			}
-	        		}
-	        		chartequitylisteners.add(newchartequitylistener);
-	                break;
-	            case CHART_FUTURES:
-	            	ChartFuturesListener newchartefutureslistener = (ChartFuturesListener) listener;
-	        		for(ChartFuturesListener cur : chartfutureslisteners) {
-	        			if(cur == newchartefutureslistener) {
-	        				return;
-	        			}
-	        		}
-	        		chartfutureslisteners.add(newchartefutureslistener);
-	                break;
-	            case SCREENER_EQUITY:
-	            	ScreenerListener screenerlistenereqty = (ScreenerListener) listener;
-	        		for(ScreenerListener cur : equityscreenerlisteners) {
-	        			if(cur == screenerlistenereqty) {
-	        				return;
-	        			}
-	        		}
-	        		equityscreenerlisteners.add(screenerlistenereqty);
-	                break;
-	            case SCREENER_OPTION:
-	            	ScreenerListener screenerlisteneropt = (ScreenerListener) listener;
-	        		for(ScreenerListener cur : optionsscreenerlistener) {
-	        			if(cur == screenerlisteneropt) {
-	        				return;
-	        			}
-	        		}
-	        		optionsscreenerlistener.add(screenerlisteneropt);
-	                break;
-	            case ACCT_ACTIVITY:
-	            	AccountActivityListener accountactivitylistener = (AccountActivityListener) listener;
-	        		for(AccountActivityListener cur : accountactivitylisteners) {
-	        			if(cur == accountactivitylistener) {
-	        				return;
-	        			}
-	        		}
-	        		accountactivitylisteners.add(accountactivitylistener);
-	                break;
-	            default:
-	                System.out.println("Unknown service: " + service);
-	                // Handle unknown service
-	                break;
-	        }
+	private boolean addStreamListener(Service service, StreamListener listener) {
+		List<StreamListener> targets = listeners.get(service);
+		for (StreamListener cur : targets) {
+			if (cur == listener) {
+				return false;
+			}
+		}
+		targets.add(listener);
+		return true;
 	}
 
+	// Caller holds the lock
+	private void track(Service service, Command command, String keys, String fields) {
+		Set<String> keyset = splitKeys(keys);
+		Subscription sub = subscriptions.get(service);
+		switch (command) {
+			case SUBS -> {
+				sub = new Subscription();
+				sub.keys.addAll(keyset);
+				sub.fields = fields;
+				subscriptions.put(service, sub);
+			}
+			case ADD -> {
+				if (sub == null) {
+					sub = new Subscription();
+					subscriptions.put(service, sub);
+				}
+				sub.keys.addAll(keyset);
+				if (fields != null && !fields.isBlank()) {
+					sub.fields = fields;
+				}
+			}
+			case VIEW -> {
+				if (sub != null && fields != null && !fields.isBlank()) {
+					sub.fields = fields;
+				}
+			}
+			case UNSUBS -> {
+				if (sub != null) {
+					if (keyset.isEmpty()) {
+						sub.keys.clear();
+					} else {
+						sub.keys.removeAll(keyset);
+					}
+				}
+				if (sub == null || sub.keys.isEmpty()) {
+					subscriptions.remove(service);
+					listeners.get(service).clear();
+				}
+			}
+		}
+	}
+
+	private static Set<String> splitKeys(String keys) {
+		Set<String> result = new LinkedHashSet<>();
+		if (keys != null) {
+			for (String key : keys.split(",")) {
+				String trimmed = key.trim();
+				if (!trimmed.isEmpty()) {
+					result.add(trimmed);
+				}
+			}
+		}
+		return result;
+	}
+
+	private static Service toService(Object name) {
+		if (name == null) {
+			return null;
+		}
+		try {
+			return Service.valueOf(name.toString());
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
+	}
+
+	private static int parseId(Object id) {
+		if (id instanceof Number n) {
+			return n.intValue();
+		}
+		try {
+			return id == null ? Integer.MIN_VALUE : Integer.parseInt(id.toString().trim());
+		} catch (NumberFormatException e) {
+			return Integer.MIN_VALUE;
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Map<String, Object> map(Object value) {
+		return value instanceof Map ? (Map<String, Object>) value : Map.of();
+	}
+
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> maps(Object value) {
+		if (!(value instanceof List<?> list)) {
+			return List.of();
+		}
+		List<Map<String, Object>> result = new ArrayList<>(list.size());
+		for (Object item : list) {
+			if (item instanceof Map) {
+				result.add((Map<String, Object>) item);
+			}
+		}
+		return result;
+	}
+
+	/** True when logged in and the websocket is open (false while reconnecting). */
 	public boolean isConnected() {
-		return webSocketClient != null && webSocketClient.isOpen();
+		WebSocketClient client = webSocketClient;
+		return loggedIn && client != null && client.isOpen();
+	}
+
+	/** True when this manager will not deliver data again; open a new one to resume streaming. */
+	public boolean isClosed() {
+		return closed || (!loggedIn && !reconnecting);
 	}
 
 	public void disconnect() {
-		if (heartbeatExecutor != null && !heartbeatExecutor.isShutdown()) {
-			heartbeatExecutor.shutdown();
-			try {
-				if (!heartbeatExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
-					heartbeatExecutor.shutdownNow();
-				}
-			} catch (InterruptedException e) {
-				heartbeatExecutor.shutdownNow();
-				Thread.currentThread().interrupt();
-			}
-		}
-		
-		if (webSocketClient != null && webSocketClient.isOpen()) {
-			webSocketClient.close();
+		closed = true;
+		reconnecting = false;
+		scheduler.shutdownNow();
+		WebSocketClient client = webSocketClient;
+		if (client != null) {
+			client.close();
 		}
 	}
 }

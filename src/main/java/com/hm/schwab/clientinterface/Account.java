@@ -4,9 +4,8 @@ import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.util.List;
 
-import javax.swing.JOptionPane;
-
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hm.schwab.datastructs.query.account.OrderByID;
 import com.hm.schwab.datastructs.query.account.OrderQuery;
@@ -17,11 +16,12 @@ import com.hm.schwab.datastructs.schwab.Order;
 import com.hm.schwab.datastructs.schwab.OrderRequest;
 import com.hm.schwab.datastructs.schwab.Transaction;
 import com.hm.schwab.datastructs.schwab.UserPreference;
+import com.hm.schwab.util.Mappers;
 
 public class Account {
     public static String baseurl = "https://api.schwabapi.com/trader/v1/accounts/";
     private static Connection connection = Connection.getConnection();
-    private static final ObjectMapper objectMapper = new ObjectMapper();
+    private static final ObjectMapper objectMapper = Mappers.newMapper();
 
     public static List<AccountNumberHash> getAccountNumbers(String token) throws IOException, InterruptedException {
         HttpResponse<String> response = connection.getRequest(baseurl + "accountNumbers", Connection.getHeaders(token));
@@ -44,7 +44,12 @@ public class Account {
     }
 
     public static List<Order> getOrders(OrderQuery orderquery, String token) throws IOException, InterruptedException {
-        HttpResponse<String> response = connection.getRequest(orderquery.getURI(baseurl), Connection.getHeaders(token));
+        return getOrders(orderquery, orderquery.getAccountNumber(), token);
+    }
+
+    // accounthash overrides the query's account; null requests orders for all linked accounts
+    public static List<Order> getOrders(OrderQuery orderquery, String accounthash, String token) throws IOException, InterruptedException {
+        HttpResponse<String> response = connection.getRequest(orderquery.getURI(baseurl, accounthash), Connection.getHeaders(token));
         connection.checkResponseCode(response);
         try {
             return objectMapper.readValue(response.body(), new TypeReference<List<Order>>() {});
@@ -54,8 +59,7 @@ public class Account {
     }
 
     public static Order getOrder(OrderByID orderid, String optionalaccount, String token) throws IOException, InterruptedException {
-        orderid.populateAccountIfNeeded(optionalaccount);
-        HttpResponse<String> response = connection.getRequest(orderid.getURI(baseurl), Connection.getHeaders(token));
+        HttpResponse<String> response = connection.getRequest(orderid.getURI(baseurl, optionalaccount), Connection.getHeaders(token));
         connection.checkResponseCode(response);
         try {
             return objectMapper.readValue(response.body(), new TypeReference<Order>() {});
@@ -65,8 +69,7 @@ public class Account {
     }
 
     public static void cancelOrder(OrderByID orderid, String optionalaccount, String token) throws IOException, InterruptedException {
-        orderid.populateAccountIfNeeded(optionalaccount);
-        HttpResponse<String> response = connection.deleteRequest(orderid.getURI(baseurl), token);
+        HttpResponse<String> response = connection.deleteRequest(orderid.getURI(baseurl, optionalaccount), token);
         connection.checkResponseCode(response);
     }
 
@@ -93,8 +96,7 @@ public class Account {
     }
 
     public static List<Transaction> getTransactions(TransactionQuery transactionquery, String accountnumber, String token) throws IOException, InterruptedException {
-        transactionquery.populateAccountIfNeeded(accountnumber);
-        HttpResponse<String> response = connection.getRequest(transactionquery.getURI(baseurl), Connection.getHeaders(token));
+        HttpResponse<String> response = connection.getRequest(transactionquery.getURI(baseurl, accountnumber), Connection.getHeaders(token));
         connection.checkResponseCode(response);
         try {
             return objectMapper.readValue(response.body(), new TypeReference<List<Transaction>>() {});
@@ -104,12 +106,21 @@ public class Account {
     }
 
     public static Transaction getTransaction(TransactionByID transactionid, String optionalaccount, String token) throws IOException, InterruptedException {
-        transactionid.populateAccountIfNeeded(optionalaccount);
-        HttpResponse<String> response = connection.getRequest(transactionid.getURI(baseurl), Connection.getHeaders(token));
+        HttpResponse<String> response = connection.getRequest(transactionid.getURI(baseurl, optionalaccount), Connection.getHeaders(token));
         connection.checkResponseCode(response);
+        JsonNode root;
         try {
-            List<Transaction> transactions = objectMapper.readValue(response.body(), new TypeReference<List<Transaction>>() {});
-            return transactions.get(0);
+            root = objectMapper.readTree(response.body());
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to parse Transaction response", e);
+        }
+        // Schwab returns a single-element array for this endpoint; accept a bare object too
+        JsonNode node = root.isArray() ? root.path(0) : root;
+        if (node.isMissingNode() || node.isNull()) {
+            throw new IOException("Transaction " + transactionid.getTransactionID() + " was not found");
+        }
+        try {
+            return objectMapper.treeToValue(node, Transaction.class);
         } catch (Exception e) {
             throw new RuntimeException("Failed to parse Transaction response", e);
         }

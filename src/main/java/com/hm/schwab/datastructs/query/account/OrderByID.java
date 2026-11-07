@@ -22,7 +22,11 @@ public class OrderByID {
 		return orderid;
 	}
 
-	//it's ok to leave account number null if there is only 1 account
+	/**
+	 * @deprecated mutates this query, so reusing it for another account silently keeps the first one.
+	 * Pass the account to {@link #getURI(String, String)} instead.
+	 */
+	@Deprecated
 	public void populateAccountIfNeeded(String optionalaccount) {
 		if(accountnumber == null) {
 			accountnumber = optionalaccount;
@@ -30,8 +34,13 @@ public class OrderByID {
 	}
 
 	public String getURI(String baseurl) {
+		return getURI(baseurl, null);
+	}
+
+	// The account set on this query takes precedence over defaultaccount; neither is stored
+	public String getURI(String baseurl, String defaultaccount) {
 		StringBuilder sb = new StringBuilder(baseurl);
-		sb.append(accountnumber);
+		sb.append(AccountQueries.requireAccount(accountnumber, defaultaccount));
 		sb.append("/orders/");
 		sb.append(orderid);
 		return sb.toString();

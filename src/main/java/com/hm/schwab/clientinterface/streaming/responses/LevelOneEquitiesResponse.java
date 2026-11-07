@@ -65,7 +65,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public char getAskID() {
-        return (Character) dataMap.get("6");
+        return toChar(dataMap.get("6"));
     }
 
     // Exchange with the bid
@@ -74,7 +74,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public char getBidID() {
-        return (Character) dataMap.get("7");
+        return toChar(dataMap.get("7"));
     }
 
     // Aggregated shares traded throughout the day, including pre/post market hours.
@@ -137,7 +137,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public char getExchangeID() {
-        return (Character) dataMap.get("13");
+        return toChar(dataMap.get("13"));
     }
 
     // Stock approved by the Federal Reserve and an investor's broker as being eligible for providing collateral for margin debt.
@@ -165,7 +165,7 @@ public class LevelOneEquitiesResponse extends Response {
     }
 
     public char getLastID() {
-        return (Character) dataMap.get("16");
+        return toChar(dataMap.get("16"));
     }
 
     // Day's Open Price According to industry standard, only regular session trades set the open.

@@ -4,7 +4,7 @@
   <artifactId>Schwab</artifactId>
   <version>1.1.1</version>
   <name>Schwab-API-Java</name>
-  <description>Provides access to Charles Schwab account management, trading, and market data via their REST API.  Currently supports all API for Account Managemnt and Market Data.  Minimal dependencies. Only depends on the Jackson library for JSON parsing. Fully concurrent. Designed to be lightweight, fast, and easy to use.</description>
+  <description>Provides access to Charles Schwab account management, trading, and market data via their REST API. Currently supports all API for Account Management and Market Data, plus streaming. Minimal dependencies: Jackson for JSON parsing and Java-WebSocket for streaming. Fully concurrent. Designed to be lightweight, fast, and easy to use.</description>
 
   <licenses>
     <license>
@@ -24,20 +24,22 @@
 
   <build>
     <plugins>
+      <!-- Native Java 18+ compilation support plugin -->
       <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.8.1</version>
+        <version>3.15.0</version>
         <configuration>
           <release>18</release>
           <encoding>UTF-8</encoding>
         </configuration>
       </plugin>
 
-      <!-- Maven Assembly Plugin (jar-with-dependencies) -->
+      <!-- Multi-release JAR shading and packaging engine -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-assembly-plugin</artifactId>
-        <version>3.3.0</version>
+        <version>3.8.0</version>
         <configuration>
           <descriptorRefs>
             <descriptorRef>jar-with-dependencies</descriptorRef>
@@ -54,11 +56,11 @@
         </executions>
       </plugin>
 
-      <!-- Maven Source Plugin (source.jar) -->
+      <!-- Source archiving plugin -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-source-plugin</artifactId>
-        <version>3.2.1</version>
+        <version>3.4.0</version>
         <executions>
           <execution>
             <id>attach-sources</id>
@@ -77,16 +79,21 @@
   </properties>
 
   <dependencies>
+    <!-- Upgraded to the latest 2.x version containing key performance and edge-case fixes -->
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
-      <version>2.18.1</version>
+      <version>2.22.0</version>
     </dependency>
+    
+    <!-- Latest stable stream for handling Schwab's real-time market data streaming feeds -->
     <dependency>
       <groupId>org.java-websocket</groupId>
       <artifactId>Java-WebSocket</artifactId>
       <version>1.6.0</version>
     </dependency>
+    
+    <!-- Legacy unit testing framework -->
     <dependency>
       <groupId>junit</groupId>
       <artifactId>junit</artifactId>

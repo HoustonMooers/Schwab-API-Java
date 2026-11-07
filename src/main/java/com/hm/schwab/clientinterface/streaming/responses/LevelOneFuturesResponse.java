@@ -62,7 +62,7 @@ public class LevelOneFuturesResponse extends Response {
     }
 
     public char getBidID() {
-        return (Character) dataMap.get("6");
+        return toChar(dataMap.get("6"));
     }
 
     // Exchange with the best ask
@@ -71,7 +71,7 @@ public class LevelOneFuturesResponse extends Response {
     }
 
     public char getAskID() {
-        return (Character) dataMap.get("7");
+        return toChar(dataMap.get("7"));
     }
 
     // Aggregated contracts traded throughout the day, including pre/post market hours.
@@ -143,7 +143,7 @@ public class LevelOneFuturesResponse extends Response {
     }
 
     public char getExchangeID() {
-        return (Character) dataMap.get("15");
+        return toChar(dataMap.get("15"));
     }
 
     // Description of the product
@@ -161,7 +161,7 @@ public class LevelOneFuturesResponse extends Response {
     }
 
     public char getLastID() {
-        return (Character) dataMap.get("17");
+        return toChar(dataMap.get("17"));
     }
 
     // Day's Open Price

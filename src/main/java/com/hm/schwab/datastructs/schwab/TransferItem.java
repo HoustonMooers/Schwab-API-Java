@@ -1,9 +1,11 @@
 package com.hm.schwab.datastructs.schwab;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.hm.schwab.datastructs.schwab.Enums.FeeType;
 import com.hm.schwab.datastructs.schwab.Enums.PositionEffect;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class TransferItem {
     @JsonProperty("instrument")
     public TransactionInstrument instrument;

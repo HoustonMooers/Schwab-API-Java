@@ -3,19 +3,25 @@ package com.hm.schwab.datastructs.schwab;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.hm.schwab.datastructs.schwab.Enums.ActivityType;
 import com.hm.schwab.datastructs.schwab.Enums.Status;
 import com.hm.schwab.datastructs.schwab.Enums.SubAccount;
 import com.hm.schwab.datastructs.schwab.Enums.TransactionType;
+import com.hm.schwab.util.SchwabDates;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Transaction {
     @JsonProperty("activityId")
     public long activityId;
 
     @JsonProperty("time")
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
+    @JsonDeserialize(using = SchwabDates.LocalDateTimeDeserializer.class)
+    @JsonSerialize(using = ToStringSerializer.class)
     public LocalDateTime time;
 
     @JsonProperty("user")
@@ -37,11 +43,13 @@ public class Transaction {
     public SubAccount subAccount;
 
     @JsonProperty("tradeDate")
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
+    @JsonDeserialize(using = SchwabDates.LocalDateTimeDeserializer.class)
+    @JsonSerialize(using = ToStringSerializer.class)
     public LocalDateTime tradeDate;
 
     @JsonProperty("settlementDate")
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
+    @JsonDeserialize(using = SchwabDates.LocalDateTimeDeserializer.class)
+    @JsonSerialize(using = ToStringSerializer.class)
     public LocalDateTime settlementDate;
 
     @JsonProperty("positionId")

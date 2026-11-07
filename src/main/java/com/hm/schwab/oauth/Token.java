@@ -40,6 +40,11 @@ public class Token implements Serializable {
 	}
 
 	public void store(File tokenfilelocation) {
+		File parent = tokenfilelocation.getAbsoluteFile().getParentFile();
+		if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
+			System.err.println("Error serializing object: cannot create directory " + parent);
+			return;
+		}
 		try (FileOutputStream fileOut = new FileOutputStream(tokenfilelocation);
 				ObjectOutputStream objectOut = new ObjectOutputStream(fileOut)) {
 			objectOut.writeObject(this);

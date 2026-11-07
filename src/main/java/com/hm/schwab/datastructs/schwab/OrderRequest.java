@@ -87,11 +87,12 @@ public class OrderRequest {
     @JsonProperty("orderId")
     public Long orderId; // $int64
 
+    // Server-reported; left null so NON_NULL keeps them out of submitted orders
     @JsonProperty("cancelable")
-    public boolean cancelable = false; // Default from schema
+    public Boolean cancelable;
 
     @JsonProperty("editable")
-    public boolean editable = false; // Default from schema
+    public Boolean editable;
 
     @JsonProperty("status")
     public Status status;

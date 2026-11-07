@@ -35,4 +35,15 @@ public abstract class Response {
     protected static Integer toNullableInt(Object value) {
         return value == null ? null : ((Number) value).intValue();
     }
+
+    // Single-character fields arrive as JSON strings; empty or missing values map to '\0'
+    protected static char toChar(Object value) {
+        if (value instanceof Character c) {
+            return c;
+        }
+        if (value instanceof CharSequence s && s.length() > 0) {
+            return s.charAt(0);
+        }
+        return '\0';
+    }
 }

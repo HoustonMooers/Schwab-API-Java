@@ -5,8 +5,10 @@ import java.util.Map;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hm.schwab.util.Mappers;
 
 public class AccountActivityResponse {
+	private static final ObjectMapper OBJECT_MAPPER = Mappers.newMapper();
     // Public fields
     public int sequence;
     public String key;
@@ -17,7 +19,7 @@ public class AccountActivityResponse {
 
     public AccountActivityResponse(Map<String, Object> dataMap, long timestamp) {
     	this.timestamp = timestamp;
-        this.sequence = ((Number) dataMap.get("seq")).intValue();
+        this.sequence = dataMap.get("seq") instanceof Number seq ? seq.intValue() : 0;
         this.key = (String) dataMap.get("key");
         this.account = (String) dataMap.get("1");
         this.messageType = (String) dataMap.get("2");
@@ -61,14 +63,20 @@ public class AccountActivityResponse {
         return sb.toString();
     }
 
+	/** The SchwabOrderID in the message data, or an empty string when the data is missing, not JSON, or has no order ID. */
 	public String getOrderID() {
-	    ObjectMapper objectMapper = new ObjectMapper();
-	    JsonNode rootNode = null;
+		if (messageData == null || messageData.isBlank()) {
+			return "";
+		}
+	    JsonNode rootNode;
 	    try {
-	    	rootNode = objectMapper.readTree(messageData);
+	    	rootNode = OBJECT_MAPPER.readTree(messageData);
 	    }
 	    catch (IOException e) {
-	        e.printStackTrace();
+	        return "";
+	    }
+	    if (rootNode == null) {
+	    	return "";
 	    }
         // Extract the SchwabOrderID at the top level
         return rootNode.path("SchwabOrderID").asText();	

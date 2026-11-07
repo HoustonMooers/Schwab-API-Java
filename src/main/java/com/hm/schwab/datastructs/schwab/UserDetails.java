@@ -1,7 +1,9 @@
 package com.hm.schwab.datastructs.schwab;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class UserDetails {
     @JsonProperty("cdDomainId")
     public String cdDomainId;

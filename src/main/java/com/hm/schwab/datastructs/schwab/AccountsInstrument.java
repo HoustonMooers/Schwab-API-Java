@@ -8,7 +8,7 @@ import com.hm.schwab.datastructs.schwab.Enums.AssetType;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "assetType")
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "assetType", defaultImpl = AccountOtherInstrument.class)
 @JsonSubTypes({
         @JsonSubTypes.Type(value = AccountCashEquivalent.class, name = "CASH_EQUIVALENT"),
         @JsonSubTypes.Type(value = AccountEquity.class, name = "EQUITY"),

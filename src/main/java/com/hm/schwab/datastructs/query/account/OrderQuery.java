@@ -57,9 +57,14 @@ public class OrderQuery {
 	}
 
 	public String getURI(String baseurl) {
+		return getURI(baseurl, accountNumber);
+	}
+
+	// accounthash replaces the account set on this query (null queries all linked accounts); nothing is stored
+	public String getURI(String baseurl, String accounthash) {
 		StringBuilder sb = new StringBuilder(baseurl);
-		if(accountNumber != null) {
-			sb.append(accountNumber);
+		if(accounthash != null) {
+			sb.append(accounthash);
 			sb.append('/');
 		}
 		else {

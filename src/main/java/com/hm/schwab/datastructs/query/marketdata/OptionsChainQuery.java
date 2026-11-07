@@ -1,5 +1,8 @@
 package com.hm.schwab.datastructs.query.marketdata;
 
+import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
@@ -9,8 +12,8 @@ public class OptionsChainQuery {
 	private int strikeCount;
 	private Boolean underlyingquote;
 	private OptionStrategy optionstrategy;
-	private Integer interval;
-	private Integer strike;
+	private Double interval;
+	private Double strike;
 	private RangeType range;
 	private LocalDate fromDate;
 	private LocalDate toDate;
@@ -59,20 +62,26 @@ public class OptionsChainQuery {
 		this.optionstrategy = optionstrategy;
 	}
 
-	public Integer getInterval() {
+	public Double getInterval() {
 		return interval;
 	}
 
-	public void setInterval(Integer interval) {
-		this.interval = interval;
+	/** Strike interval for spread strategy chains; fractional values such as 2.5 are allowed. */
+	public void setInterval(Number interval) {
+		this.interval = interval == null ? null : interval.doubleValue();
 	}
 
-	public Integer getStrike() {
+	public Double getStrike() {
 		return strike;
 	}
 
-	public void setStrike(Integer strike) {
-		this.strike = strike;
+	/** Strike price to return options for; fractional values such as 172.5 are allowed. */
+	public void setStrike(Number strike) {
+		this.strike = strike == null ? null : strike.doubleValue();
+	}
+
+	private static String plain(double value) {
+		return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
 	}
 
 	public RangeType getRange() {
@@ -158,7 +167,7 @@ public class OptionsChainQuery {
 	public String getURI(String baseuri) {
 		StringBuilder sb = new StringBuilder(baseuri);
 		sb.append("chains?symbol=");
-		sb.append(symbol);
+		sb.append(URLEncoder.encode(symbol.trim(), StandardCharsets.UTF_8));
 
 		if(contracttype != null) {
 			sb.append("&contractType=");
@@ -182,12 +191,12 @@ public class OptionsChainQuery {
 
 		if(interval != null) {
 			sb.append("&interval=");
-			sb.append(interval);
+			sb.append(plain(interval));
 		}
 
 		if(strike != null) {
 			sb.append("&strike=");
-			sb.append(strike);
+			sb.append(plain(strike));
 		}
 
 		if(range != null) {

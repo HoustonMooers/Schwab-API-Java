@@ -1,7 +1,9 @@
 package com.hm.schwab.clientinterface;
 
 import java.io.IOException;
+import java.net.URLEncoder;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -25,12 +27,18 @@ import com.hm.schwab.datastructs.schwab.MarketHours;
 import com.hm.schwab.datastructs.schwab.OptionChain;
 import com.hm.schwab.datastructs.schwab.QuoteResponse;
 import com.hm.schwab.datastructs.schwab.Screeners;
+import com.hm.schwab.util.Mappers;
 
 public class MarketData {
     public static String baseuri = "https://api.schwabapi.com/marketdata/v1/";
     private static Connection connection = Connection.getConnection();
-    private static final ObjectMapper objectMapper = new ObjectMapper();
-    private static final ExecutorService threadPool = Executors.newFixedThreadPool(7);
+    private static final ObjectMapper objectMapper = Mappers.newMapper();
+    // Daemon threads so batching quotes never keeps the JVM alive
+    private static final ExecutorService threadPool = Executors.newFixedThreadPool(7, runnable -> {
+        Thread thread = new Thread(runnable, "schwab-quote-batch");
+        thread.setDaemon(true);
+        return thread;
+    });
 
 //    public static QuoteResponse getQuotes(QuoteQuery quotequery, String token) throws IOException, InterruptedException {
 //        if(quotequery.getNumSymbolsInRequest() > 200) {
@@ -60,14 +68,31 @@ public class MarketData {
             futures.add(threadPool.submit(() -> getQuotesSingleBatch(batch, token)));
         }
 
-        // Collect results from all futures
+        // Collect results from all futures; on failure, stop the remaining batches and rethrow what a single batch would
         List<QuoteResponse> responses = new ArrayList<>();
-        for (Future<QuoteResponse> future : futures) {
-            try {
+        try {
+            for (Future<QuoteResponse> future : futures) {
                 responses.add(future.get());
-            } catch (ExecutionException e) {
-                throw new IOException("Error fetching quotes", e);
             }
+        } catch (ExecutionException e) {
+            cancelAll(futures);
+            Throwable cause = e.getCause();
+            if (cause instanceof IOException io) {
+                throw io;
+            }
+            if (cause instanceof InterruptedException ie) {
+                throw ie;
+            }
+            if (cause instanceof RuntimeException re) {
+                throw re;
+            }
+            if (cause instanceof Error err) {
+                throw err;
+            }
+            throw new IOException("Error fetching quotes", cause);
+        } catch (InterruptedException e) {
+            cancelAll(futures);
+            throw e;
         }
 
         // Merge all responses into a single QuoteResponse
@@ -83,6 +108,12 @@ public class MarketData {
         return qr;
     }
     
+    private static void cancelAll(List<? extends Future<?>> futures) {
+        for (Future<?> future : futures) {
+            future.cancel(true);
+        }
+    }
+
     private static QuoteResponse getQuotesSingleBatch(QuoteQuery quotequery, String token) throws IOException, InterruptedException {
         HttpResponse<String> response = connection.getRequest(quotequery.getURI(baseuri), Connection.getHeaders(token));
         connection.checkResponseCode(response);
@@ -104,7 +135,7 @@ public class MarketData {
     }
 
     public static ExpirationChain getOptionExpirations(String symbol, String token) throws IOException, InterruptedException {
-        HttpResponse<String> response = connection.getRequest(baseuri + "expirationchain?symbol=" + symbol, Connection.getHeaders(token));
+        HttpResponse<String> response = connection.getRequest(baseuri + "expirationchain?symbol=" + URLEncoder.encode(symbol.trim(), StandardCharsets.UTF_8), Connection.getHeaders(token));
         connection.checkResponseCode(response);
         try {
             return objectMapper.readValue(response.body(), ExpirationChain.class);
@@ -164,7 +195,7 @@ public class MarketData {
     }
 
     public static InstrumentResponse getInstrumentByCUSIP(String cusip, String token) throws IOException, InterruptedException {
-        HttpResponse<String> response = connection.getRequest(baseuri + "instruments/" + cusip, Connection.getHeaders(token));
+        HttpResponse<String> response = connection.getRequest(baseuri + "instruments/" + URLEncoder.encode(cusip.trim(), StandardCharsets.UTF_8), Connection.getHeaders(token));
         connection.checkResponseCode(response);
         try {
             return objectMapper.readValue(response.body(), InstrumentResponse.class);

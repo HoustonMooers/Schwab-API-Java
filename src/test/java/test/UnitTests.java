@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.Before;
 import org.junit.Test;
 
 import com.hm.schwab.clientinterface.SchwabAPI;
@@ -52,12 +53,10 @@ import com.hm.schwab.datastructs.schwab.Enums.Session;
 public class UnitTests {
 	private SchwabAPI api;
 
-	public UnitTests() {
-		try {
-			this.api = new SchwabAPI();
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
+	// Live tests against the Schwab API; skipped when no credentials are set up (see LiveApi)
+	@Before
+	public void setUp() throws Exception {
+		this.api = LiveApi.get();
 	}
 
 	@Test
@@ -78,7 +77,7 @@ public class UnitTests {
 		try {
 			api.cancelOrder(query, "8675209");
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -88,7 +87,7 @@ public class UnitTests {
 			List<Order> orders = api.getOrders(query);
 			assertNotNull(orders);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -97,7 +96,18 @@ public class UnitTests {
 			List<Account> positions = api.getAccountPositions();
 			assertNotNull(positions);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
+		}
+	}
+	
+	//@Test
+	public void runSingle() {
+		try {
+			OptionsChainQuery query = new OptionsChainQuery("BRK/B");
+			OptionChain optionschain = api.getOptionsChains(query);
+			assertNotNull(optionschain);
+		} catch (Exception e) {
+			throw new AssertionError(e);
 		}
 	}
 
@@ -164,7 +174,7 @@ public class UnitTests {
 		try {
 			api.submitOrder(order, accountnumber);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -184,7 +194,7 @@ public class UnitTests {
 		try {
 			api.submitOrder(order, accountnumber);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -207,7 +217,7 @@ public class UnitTests {
 		try {
 			api.submitOrder(order, accountnumber);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -223,7 +233,7 @@ public class UnitTests {
 		try {
 			api.submitOrder(order, accountnumber);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -247,7 +257,7 @@ public class UnitTests {
 			getOptionSymbols(optionschain.callExpDateMap, symbols);
 			getOptionSymbols(optionschain.putExpDateMap, symbols);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 		return symbols;
 	}
@@ -273,7 +283,7 @@ public class UnitTests {
 		try {
 			api.submitOrder(order, accountnumber);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -284,7 +294,7 @@ public class UnitTests {
 			OptionChain optionschain = api.getOptionsChains(query);
 			assertNotNull(optionschain);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -296,7 +306,7 @@ public class UnitTests {
 			OptionChain optionschain = api.getOptionsChains(query);
 			assertNotNull(optionschain);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -310,7 +320,7 @@ public class UnitTests {
 			OptionChain optionschain = api.getOptionsChains(query);
 			assertNotNull(optionschain);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -322,7 +332,7 @@ public class UnitTests {
 			CandleList histdata = api.getHistoricalData(query);
 			assertNotNull(histdata);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -332,7 +342,7 @@ public class UnitTests {
 			Screeners movers = api.getMarketMovers(query);
 			assertNotNull(movers);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -345,7 +355,7 @@ public class UnitTests {
 			MarketHours markethours = api.getMarketHours(query);
 			assertNotNull(markethours);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -356,7 +366,7 @@ public class UnitTests {
 			assertNotNull(quote);
 			assert(quote.quotes.size() == 1);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -367,7 +377,7 @@ public class UnitTests {
 			assertNotNull(quotes);
 			assert(!quotes.quotes.isEmpty());
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -376,7 +386,7 @@ public class UnitTests {
 			ExpirationChain optionexpirations = api.getOptionExpirations("AMD");
 			assertNotNull(optionexpirations);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -385,7 +395,7 @@ public class UnitTests {
 			InstrumentResponse expirationdetails = api.getInstruments(new InstrumentSearchQuery("AAPL,AMD", Projection.Fundamental));
 			assertNotNull(expirationdetails);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 
@@ -394,7 +404,7 @@ public class UnitTests {
 			Instrument expirationdetails = api.getInstrumentByCUSIP("037833100");
 			assertNotNull(expirationdetails);
 		} catch (Exception e) {
-			e.printStackTrace();
+			throw new AssertionError(e);
 		}
 	}
 }

@@ -1,5 +1,7 @@
 package com.hm.schwab.datastructs.query.marketdata;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 
 import com.hm.schwab.util.TimeUtils;
@@ -52,7 +54,7 @@ public class HistoricalDataQuery {
 	public String getURI(String baseuri) {
 		StringBuilder sb = new StringBuilder(baseuri);
 		sb.append("pricehistory?symbol=");
-		sb.append(symbol);
+		sb.append(URLEncoder.encode(symbol.trim(), StandardCharsets.UTF_8));
 		sb.append("&periodType=");
 		sb.append(periodtype);
 		if(period != -1) {
@@ -63,13 +65,11 @@ public class HistoricalDataQuery {
 		sb.append(frequencytype);
 		sb.append("&frequency=");
 		sb.append(frequency);
-		sb.append("&startDate=");
 
+		// Without a start date Schwab derives it from the end date and period
 		if(startDate != null) {
+			sb.append("&startDate=");
 			sb.append(TimeUtils.toEpochMillis(startDate));
-		}
-		else {
-			sb.append(0);
 		}
 
 		if(endDate != null) {

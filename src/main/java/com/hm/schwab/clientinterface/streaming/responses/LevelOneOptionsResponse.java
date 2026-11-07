@@ -196,7 +196,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public char getContractType() {
-        return (Character) dataMap.get("21");
+        return toChar(dataMap.get("21"));
     }
 
     public boolean hasUnderlying() {
@@ -316,7 +316,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public char getUVExpirationType() {
-        return (Character) dataMap.get("36");
+        return toChar(dataMap.get("36"));
     }
 
     // Mark Price
@@ -351,7 +351,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public char getExchange() {
-        return (Character) dataMap.get("40");
+        return toChar(dataMap.get("40"));
     }
 
     // Display name of exchange
@@ -377,7 +377,7 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public char getSettlementType() {
-        return (Character) dataMap.get("43");
+        return toChar(dataMap.get("43"));
     }
 
     // Net Percentage Change
@@ -477,6 +477,6 @@ public class LevelOneOptionsResponse extends Response {
     }
 
     public char getExerciseType() {
-        return (Character) dataMap.get("55");
+        return toChar(dataMap.get("55"));
     }
 }

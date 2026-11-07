@@ -4,9 +4,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import com.hm.schwab.util.SchwabDates;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class TransactionInstrument {
     @JsonProperty("assetType")
     public String assetType;
@@ -31,7 +36,8 @@ public class TransactionInstrument {
 
     // Additional fields for specific instrument types
     @JsonProperty("maturityDate")
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    @JsonDeserialize(using = SchwabDates.LocalDateDeserializer.class)
+    @JsonSerialize(using = ToStringSerializer.class)
     public LocalDate maturityDate;
 
     @JsonProperty("factor")
@@ -53,15 +59,18 @@ public class TransactionInstrument {
     public boolean activeContract;
 
     @JsonProperty("expirationDate")
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    @JsonDeserialize(using = SchwabDates.LocalDateDeserializer.class)
+    @JsonSerialize(using = ToStringSerializer.class)
     public LocalDate expirationDate;
 
     @JsonProperty("lastTradingDate")
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    @JsonDeserialize(using = SchwabDates.LocalDateDeserializer.class)
+    @JsonSerialize(using = ToStringSerializer.class)
     public LocalDate lastTradingDate;
 
     @JsonProperty("firstNoticeDate")
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+    @JsonDeserialize(using = SchwabDates.LocalDateDeserializer.class)
+    @JsonSerialize(using = ToStringSerializer.class)
     public LocalDate firstNoticeDate;
 
     @JsonProperty("fundFamilyName")
@@ -74,15 +83,18 @@ public class TransactionInstrument {
     public String fundGroup;
 
     @JsonProperty("exchangeCutoffTime")
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
+    @JsonDeserialize(using = SchwabDates.LocalDateTimeDeserializer.class)
+    @JsonSerialize(using = ToStringSerializer.class)
     public LocalDateTime exchangeCutoffTime;
 
     @JsonProperty("purchaseCutoffTime")
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
+    @JsonDeserialize(using = SchwabDates.LocalDateTimeDeserializer.class)
+    @JsonSerialize(using = ToStringSerializer.class)
     public LocalDateTime purchaseCutoffTime;
 
     @JsonProperty("redemptionCutoffTime")
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
+    @JsonDeserialize(using = SchwabDates.LocalDateTimeDeserializer.class)
+    @JsonSerialize(using = ToStringSerializer.class)
     public LocalDateTime redemptionCutoffTime;
 
     @JsonProperty("optionDeliverables")

@@ -1,42 +1,53 @@
 package com.hm.schwab.clientinterface.streaming.responses;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 public class ScreenerResponse extends Response {
-    // Public fields
+    // Public fields; timestamp is inherited from Response and holds the screener's own timestamp when present
     public String symbol;
-    public long timestamp;
     public String sortField;
     public Integer frequency;
     public ScreenerItem[] items;
 
     public ScreenerResponse(Map<String, Object> dataMap, long timestamp) {
         super(dataMap, timestamp);
-        this.symbol = (String) dataMap.get("0");
-        this.timestamp = toLong(dataMap.get("1"));
-        this.sortField = (String) dataMap.get("2");
-        this.frequency = toNullableInt(dataMap.get("3"));
-
-        // Assuming the items are stored as an array of maps in the dataMap
-        List<Map<String, Object>> rawItems = (List<Map<String, Object>>) dataMap.get("4");
-        if (rawItems != null) {
-            this.items = new ScreenerItem[rawItems.size()];
-            for (int i = 0; i < rawItems.size(); i++) {
-                Map<String, Object> itemMap = (Map<String, Object>) rawItems.get(i);
-                this.items[i] = new ScreenerItem(
-                    (String) itemMap.get("description"),
-                    toDouble(itemMap.get("lastPrice")),
-                    toDouble(itemMap.get("marketShare")),
-                    toDouble(itemMap.get("netChange")),
-                    toDouble(itemMap.get("netPercentChange")),
-                    (String) itemMap.get("symbol"),
-                    toLong(itemMap.get("totalVolume")),
-                    toLong(itemMap.get("trades")),
-                    toLong(itemMap.get("volume"))
-                );
-            }
+        this.symbol = text(dataMap.get("0"));
+        if (dataMap.get("1") instanceof Number screenertime) {
+            this.timestamp = screenertime.longValue();
         }
+        this.sortField = text(dataMap.get("2"));
+        this.frequency = dataMap.get("3") instanceof Number freq ? freq.intValue() : null;
+
+        // The items arrive as an array of maps
+        List<ScreenerItem> parsed = new ArrayList<>();
+        if (dataMap.get("4") instanceof List<?> rawItems) {
+            for (Object rawItem : rawItems) {
+                if (rawItem instanceof Map<?, ?> itemMap) {
+                    parsed.add(new ScreenerItem(
+                        text(itemMap.get("description")),
+                        number(itemMap.get("lastPrice")).doubleValue(),
+                        number(itemMap.get("marketShare")).doubleValue(),
+                        number(itemMap.get("netChange")).doubleValue(),
+                        number(itemMap.get("netPercentChange")).doubleValue(),
+                        text(itemMap.get("symbol")),
+                        number(itemMap.get("totalVolume")).longValue(),
+                        number(itemMap.get("trades")).longValue(),
+                        number(itemMap.get("volume")).longValue()
+                    ));
+                }
+            }
+            this.items = parsed.toArray(new ScreenerItem[0]);
+        }
+    }
+
+    private static String text(Object value) {
+        return value == null ? null : value.toString();
+    }
+
+    private static Number number(Object value) {
+        return value instanceof Number n ? n : 0;
     }
 
     public String getSymbol() {

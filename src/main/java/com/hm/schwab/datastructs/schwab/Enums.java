@@ -1,6 +1,7 @@
 package com.hm.schwab.datastructs.schwab;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonEnumDefaultValue;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
 
@@ -10,11 +11,11 @@ public class Enums {
 	}
 
 	public enum Duration {
-	    DAY, GOOD_TILL_CANCEL, FILL_OR_KILL, IMMEDIATE_OR_CANCEL, END_OF_WEEK, END_OF_MONTH, NEXT_END_OF_MONTH, UNKNOWN
+	    DAY, GOOD_TILL_CANCEL, FILL_OR_KILL, IMMEDIATE_OR_CANCEL, END_OF_WEEK, END_OF_MONTH, NEXT_END_OF_MONTH, @JsonEnumDefaultValue UNKNOWN
 	}
 
 	public enum OrderType {
-	    MARKET, LIMIT, STOP, STOP_LIMIT, TRAILING_STOP, CABINET, NON_MARKETABLE, MARKET_ON_CLOSE, EXERCISE, TRAILING_STOP_LIMIT, NET_DEBIT, NET_CREDIT, NET_ZERO, LIMIT_ON_CLOSE, UNKNOWN
+	    MARKET, LIMIT, STOP, STOP_LIMIT, TRAILING_STOP, CABINET, NON_MARKETABLE, MARKET_ON_CLOSE, EXERCISE, TRAILING_STOP_LIMIT, NET_DEBIT, NET_CREDIT, NET_ZERO, LIMIT_ON_CLOSE, @JsonEnumDefaultValue UNKNOWN
 	}
 
 	public enum ComplexOrderStrategyType {
@@ -78,7 +79,7 @@ public class Enums {
 	}
 
 	public enum Status {
-	    VALID, INVALID, PENDING, AWAITING_PARENT_ORDER, AWAITING_CONDITION, AWAITING_STOP_CONDITION, AWAITING_MANUAL_REVIEW, ACCEPTED, AWAITING_UR_OUT, PENDING_ACTIVATION, QUEUED, WORKING, REJECTED, PENDING_CANCEL, CANCELED, PENDING_REPLACE, REPLACED, FILLED, EXPIRED, NEW, AWAITING_RELEASE_TIME, PENDING_ACKNOWLEDGEMENT, PENDING_RECALL, UNKNOWN
+	    VALID, INVALID, PENDING, AWAITING_PARENT_ORDER, AWAITING_CONDITION, AWAITING_STOP_CONDITION, AWAITING_MANUAL_REVIEW, ACCEPTED, AWAITING_UR_OUT, PENDING_ACTIVATION, QUEUED, WORKING, REJECTED, PENDING_CANCEL, CANCELED, PENDING_REPLACE, REPLACED, FILLED, EXPIRED, NEW, AWAITING_RELEASE_TIME, PENDING_ACKNOWLEDGEMENT, PENDING_RECALL, @JsonEnumDefaultValue UNKNOWN
 	}
 
 	public enum ExecutionType {
@@ -94,11 +95,11 @@ public class Enums {
 	}
 
 	public enum PutCall {
-	    PUT, CALL, UNKNOWN
+	    PUT, CALL, @JsonEnumDefaultValue UNKNOWN
 	}
 
 	public enum OptionType {
-	    VANILLA, BINARY, BARRIER, UNKNOWN
+	    VANILLA, BINARY, BARRIER, @JsonEnumDefaultValue UNKNOWN
 	}
 
 	public enum TransactionType {
@@ -106,19 +107,19 @@ public class Enums {
 	}
 
 	public enum SubAccount {
-	    CASH, MARGIN, SHORT, DIV, INCOME, UNKNOWN
+	    CASH, MARGIN, SHORT, DIV, INCOME, @JsonEnumDefaultValue UNKNOWN
 	}
 
 	public enum ActivityType {
-	    ACTIVITY_CORRECTION, EXECUTION, ORDER_ACTION, TRANSFER, UNKNOWN
+	    ACTIVITY_CORRECTION, EXECUTION, ORDER_ACTION, TRANSFER, @JsonEnumDefaultValue UNKNOWN
 	}
 
 	public enum FeeType {
-	    COMMISSION, SEC_FEE, STR_FEE, R_FEE, CDSC_FEE, OPT_REG_FEE, ADDITIONAL_FEE, MISCELLANEOUS_FEE, FUTURES_EXCHANGE_FEE, LOW_PROCEEDS_COMMISSION, BASE_CHARGE, GENERAL_CHARGE, GST_FEE, TAF_FEE, INDEX_OPTION_FEE, UNKNOWN
+	    COMMISSION, SEC_FEE, STR_FEE, R_FEE, CDSC_FEE, OPT_REG_FEE, ADDITIONAL_FEE, MISCELLANEOUS_FEE, FUTURES_EXCHANGE_FEE, LOW_PROCEEDS_COMMISSION, BASE_CHARGE, GENERAL_CHARGE, GST_FEE, TAF_FEE, INDEX_OPTION_FEE, @JsonEnumDefaultValue UNKNOWN
 	}
 
 	public enum PositionEffect {
-	    OPENING, CLOSING, AUTOMATIC, UNKNOWN
+	    OPENING, CLOSING, AUTOMATIC, @JsonEnumDefaultValue UNKNOWN
 	}
 
     public enum ExpirationType {
@@ -134,7 +135,7 @@ public class Enums {
     }
 
     public enum MarketType {
-        BOND, EQUITY, ETF, EXTENDED, FOREX, FUTURE, FUTURE_OPTION, FUNDAMENTAL, INDEX, INDICATOR, MUTUAL_FUND, OPTION, UNKNOWN
+        BOND, EQUITY, ETF, EXTENDED, FOREX, FUTURE, FUTURE_OPTION, FUNDAMENTAL, INDEX, INDICATOR, MUTUAL_FUND, OPTION, @JsonEnumDefaultValue UNKNOWN
     }
 
     public enum AssetMainType {
@@ -173,15 +174,23 @@ public class Enums {
             return value;
         }
 
-        // For deserialization, map the JSON integer to the enum constant
-        @JsonCreator
         public static DivFreq fromValue(int value) {
+            DivFreq freq = fromJson(value);
+            if (freq == null) {
+                throw new IllegalArgumentException("Unknown dividend frequency value: " + value);
+            }
+            return freq;
+        }
+
+        // Unknown frequencies deserialize to null rather than failing the whole quote/fundamental response
+        @JsonCreator
+        static DivFreq fromJson(int value) {
             for (DivFreq freq : DivFreq.values()) {
                 if (freq.value == value) {
                     return freq;
                 }
             }
-            throw new IllegalArgumentException("Unknown dividend frequency value: " + value);
+            return null;
         }
     }
 
