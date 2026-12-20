@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.hm</groupId>
   <artifactId>Schwab</artifactId>
-  <version>1.1.1</version>
+  <version>1.2</version>
   <name>Schwab-API-Java</name>
   <description>Provides access to Charles Schwab account management, trading, and market data via their REST API. Currently supports all API for Account Management and Market Data, plus streaming. Minimal dependencies: Jackson for JSON parsing and Java-WebSocket for streaming. Fully concurrent. Designed to be lightweight, fast, and easy to use.</description>
 

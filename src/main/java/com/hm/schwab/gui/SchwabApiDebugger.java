@@ -40,7 +40,12 @@ public final class SchwabApiDebugger extends JFrame implements AppContext.Naviga
 			<li><b>Price History</b> \u2013 candle chart with presets. Mouse wheel zooms, drag pans, double-click resets.</li>
 			<li><b>Option Chain</b> \u2013 straddle view of the chain by expiration. Select contracts to quote, stream or copy them.</li>
 			<li><b>Movers, Market Hours, Instruments</b> \u2013 the remaining market-data endpoints.</li>
-			<li><b>Accounts</b> \u2013 balances, positions, orders, transactions and preferences. <i>Read-only.</i></li>
+			<li><b>Accounts</b> \u2013 balances, positions, orders, transactions and preferences. <i>Read-only.</i>
+			In Orders, uncheck <b>Max results</b> to query each selected account in smaller date windows.
+			Only history Schwab makes available can be loaded.
+			The progress bar shows the percentage of the date range fully retrieved. Click <b>Stop</b> to show the orders
+			collected so far after the current request finishes.
+			After loading orders, use <b>Order Destinations</b> to compare total and filled orders and see the mix of fills over time.</li>
 			<li><b>Streaming</b> \u2013 websocket subscriptions with decoded field values and a raw message log.</li>
 			<li><b>HTTP Log</b> \u2013 every request and response, with cURL export.</li>
 			</ul>

@@ -47,6 +47,16 @@ public final class SchwabDates {
 		return offset == null ? ldt : ldt.atOffset(offset).atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
 	}
 
+	/** Parses an order timestamp without losing its offset during a local clock change. */
+	public static Instant parseInstant(String text, ZoneId fallbackZone) {
+		TemporalAccessor parsed = FORMAT.parse(text.trim());
+		LocalDate date = LocalDate.from(parsed);
+		LocalTime time = parsed.query(TemporalQueries.localTime());
+		ZoneOffset offset = parsed.query(TemporalQueries.offset());
+		return date.atTime(time == null ? LocalTime.MIDNIGHT : time)
+				.atZone(offset == null ? fallbackZone : offset).toInstant();
+	}
+
 	/**
 	 * Schwab sends calendar dates as midnight Eastern expressed in UTC (e.g. {@code 2024-04-19T04:00:00+0000}),
 	 * so the date as written is the intended one; converting the instant could shift it a day.

@@ -68,8 +68,8 @@ final class OptionChainPanel extends JPanel {
 	private final JComboBox<ContractType> contractType = new JComboBox<>(ContractType.values());
 	private final JTextField strikeCount = Forms.field(4, "20");
 	private final JComboBox<Object> range = combo(RangeType.values());
-	private final JTextField fromDate = Forms.field(10, "from yyyy-MM-dd", "Only expirations on or after this date");
-	private final JTextField toDate = Forms.field(10, "to yyyy-MM-dd", "Only expirations on or before this date");
+	private final DateField fromDate = new DateField(10, "from yyyy-MM-dd", "Only expirations on or after this date", false);
+	private final DateField toDate = new DateField(10, "to yyyy-MM-dd", "Only expirations on or before this date", false);
 	private final JCheckBox underlyingQuote = new JCheckBox("Underlying quote", true);
 	private final JComboBox<OptionStrategy> strategy = new JComboBox<>(OptionStrategy.values());
 	private final JTextField interval = Forms.field(4, "", "Strike interval for spread strategies");

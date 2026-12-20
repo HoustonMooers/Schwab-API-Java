@@ -4,19 +4,28 @@ import java.awt.BorderLayout;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import javax.swing.DefaultComboBoxModel;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 
 import com.hm.schwab.datastructs.query.account.OrderQuery;
 import com.hm.schwab.datastructs.query.account.OrderType;
@@ -29,6 +38,7 @@ import com.hm.schwab.datastructs.schwab.OrderLegCollection;
 import com.hm.schwab.datastructs.schwab.Position;
 import com.hm.schwab.datastructs.schwab.Transaction;
 import com.hm.schwab.gui.ObjectTableModel.Style;
+import com.hm.schwab.util.SchwabDates;
 
 /**
  * Read-only account views: balances and positions, orders, transactions and user preferences.
@@ -37,6 +47,7 @@ import com.hm.schwab.gui.ObjectTableModel.Style;
 final class AccountsPanel extends JPanel {
 	private static final String ALL_ACCOUNTS = "All accounts";
 	private static final String ANY = "(any)";
+	private static final DateTimeFormatter ENTERED_FORMAT = DateTimeFormatter.ofPattern("MM/dd/yyyy hh:mm:ss a", Locale.US);
 
 	record PositionRow(String account, Position position) { }
 
@@ -52,13 +63,23 @@ final class AccountsPanel extends JPanel {
 	private final JLabel balances = new JLabel(" ");
 	private final ObjectTableModel<PositionRow> positions = new ObjectTableModel<>();
 	private final ObjectTableModel<Order> orders = new ObjectTableModel<>();
+	private final JButton orderDestinations = Forms.button("Order Destinations",
+			"Chart destinations for the orders loaded in this table", () -> OrderDestinationsPanel.show(this, orders.rows()));
 	private final ObjectTableModel<Transaction> transactions = new ObjectTableModel<>();
-	private final JTextField orderFrom = Forms.field(10, "yyyy-MM-dd");
-	private final JTextField orderTo = Forms.field(10, "yyyy-MM-dd");
+	private final DateField orderFrom = new DateField(10, "yyyy-MM-dd", "Orders entered from", true);
+	private final DateField orderTo = new DateField(10, "yyyy-MM-dd", "Orders entered through", true);
 	private final JComboBox<Object> orderStatus = new JComboBox<>();
+	private final JCheckBox singleOrderRequest = new JCheckBox("Single request (max results):", false);
 	private final JTextField maxResults = Forms.field(4, "");
-	private final JTextField txFrom = Forms.field(10, "yyyy-MM-dd");
-	private final JTextField txTo = Forms.field(10, "yyyy-MM-dd");
+	private final JButton loadOrders = Forms.button("Load Orders", "Page backward through the selected range, requesting up to 5,000 orders at a time", this::loadOrders);
+	private final JProgressBar orderProgress = new JProgressBar(0, 100);
+	private final JLabel orderProgressMessage = new JLabel();
+	private final JButton stopOrders = Forms.button("Stop", "Finish the current request and show orders collected so far",
+			this::stopOrderHistory);
+	private final JPanel orderProgressRow = Forms.row("Order history progress:", orderProgress, stopOrders, orderProgressMessage);
+	private AtomicBoolean stopOrderRequest;
+	private final DateField txFrom = new DateField(10, "yyyy-MM-dd", "Transactions from", true);
+	private final DateField txTo = new DateField(10, "yyyy-MM-dd", "Transactions through", true);
 	private final JComboBox<TransactionType> txType = new JComboBox<>(TransactionType.values());
 	private final JTextField txSymbol = Forms.field(8, "symbol", "Optional symbol filter");
 	private final JTabbedPane tabs = new JTabbedPane();
@@ -78,6 +99,9 @@ final class AccountsPanel extends JPanel {
 			orderStatus.addItem(t);
 		}
 		maxResults.setText("100");
+		maxResults.setEnabled(false);
+		singleOrderRequest.setToolTipText("For debugging: send one request to Schwab, which may return fewer orders or omit older dates");
+		singleOrderRequest.addItemListener(e -> maxResults.setEnabled(singleOrderRequest.isSelected()));
 		txFrom.setText(today.minusDays(30).toString());
 		txTo.setText(today.toString());
 		txType.setSelectedItem(TransactionType.TRADE);
@@ -102,8 +126,7 @@ final class AccountsPanel extends JPanel {
 				.col("Filled", Style.PRICE, o -> o.filledQuantity)
 				.col("Price", Style.TEXT, o -> o.price)
 				.col("Duration", Style.TEXT, o -> o.duration)
-				.col("Strategy", Style.TEXT, o -> o.orderStrategyType)
-				.col("Status Description", Style.TEXT, o -> o.statusDescription);
+				.col("Destination", Style.TEXT, o -> o.destinationLinkName);
 		transactions.col("Time", Style.TEXT, t -> t.time)
 				.col("Type", Style.TEXT, t -> t.type)
 				.col("Description", Style.TEXT, t -> t.description)
@@ -122,6 +145,12 @@ final class AccountsPanel extends JPanel {
 			}
 		});
 		JTable orderTable = Tables.create(orders);
+		var enteredColumn = orderTable.getColumn("Entered");
+		enteredColumn.setPreferredWidth(180);
+		var textRenderer = orderTable.getDefaultRenderer(String.class);
+		// Format only the displayed value; keep the original timestamp for sorting.
+		enteredColumn.setCellRenderer((table, value, selected, focused, row, column) ->
+				textRenderer.getTableCellRendererComponent(table, formatEntered((String) value), selected, focused, row, column));
 		Tables.onDoubleClick(orderTable, row -> inspector.parsedView().reveal(Integer.toString(row)));
 		JTable txTable = Tables.create(transactions);
 		txTable.getColumnModel().getColumn(2).setPreferredWidth(260);
@@ -137,8 +166,12 @@ final class AccountsPanel extends JPanel {
 		posTab.add(posBody, BorderLayout.CENTER);
 
 		JPanel orderTab = new JPanel(new BorderLayout());
-		orderTab.add(Forms.row("Entered from:", orderFrom, "to:", orderTo, "Status:", orderStatus, "Max results:", maxResults,
-				Forms.button("Load Orders", "GET /orders or /accounts/{hash}/orders", this::loadOrders)), BorderLayout.NORTH);
+		orderDestinations.setEnabled(false);
+		orderProgress.setStringPainted(true);
+		orderProgress.setToolTipText("Progress through the selected date range, not percentage of orders");
+		orderProgressRow.setVisible(false);
+		orderTab.add(Forms.stack(Forms.row("Entered from:", orderFrom, "to:", orderTo, "Status:", orderStatus,
+				singleOrderRequest, maxResults, loadOrders, orderDestinations), orderProgressRow), BorderLayout.NORTH);
 		orderTab.add(new JScrollPane(orderTable), BorderLayout.CENTER);
 
 		JPanel txTab = new JPanel(new BorderLayout());
@@ -163,6 +196,17 @@ final class AccountsPanel extends JPanel {
 		split.setResizeWeight(0.5);
 		add(top, BorderLayout.NORTH);
 		add(split, BorderLayout.CENTER);
+	}
+
+	private static String formatEntered(String timestamp) {
+		if (timestamp == null || timestamp.isBlank()) {
+			return null;
+		}
+		try {
+			return ENTERED_FORMAT.format(SchwabDates.parseLocalDateTime(timestamp));
+		} catch (DateTimeParseException e) {
+			return timestamp;
+		}
 	}
 
 	private void refreshAccounts() {
@@ -222,17 +266,21 @@ final class AccountsPanel extends JPanel {
 	}
 
 	private void loadOrders() {
+		boolean singleRequest = singleOrderRequest.isSelected();
 		OrderQuery q;
 		try {
 			LocalDateTime from = Formats.parseDateTime(orderFrom.getText(), "From", LocalTime.MIDNIGHT);
-			LocalDateTime to = Formats.parseDateTime(orderTo.getText(), "To", LocalTime.of(23, 59, 59));
+			LocalDateTime to = Formats.parseDateTime(orderTo.getText(), "To", LocalTime.of(23, 59, 59, 999_000_000));
 			if (from == null || to == null) {
 				throw new IllegalArgumentException("Both order dates are required.");
 			}
+			if (from.isAfter(to)) {
+				throw new IllegalArgumentException("The orders start time must not be after the end time.");
+			}
 			q = new OrderQuery(from, to);
-			Integer max = Formats.parseInt(maxResults.getText(), "Max results");
-			if (max != null) {
-				q.setMaxResults(max);
+			if (singleRequest) {
+				Integer max = Formats.parseInt(maxResults.getText(), "Max results");
+				q.setMaxResults(max == null ? OrderHistory.BATCH_SIZE : max);
 			}
 		} catch (IllegalArgumentException e) {
 			ctx.inputError(e.getMessage());
@@ -247,7 +295,64 @@ final class AccountsPanel extends JPanel {
 		}
 		OrderQuery query = q;
 		tabs.setSelectedIndex(1);
-		ctx.run("Orders", api -> api.getOrders(query), (List<Order> list) -> orders.setRows(list == null ? List.of() : list), inspector);
+		loadOrders.setEnabled(false);
+		if (singleRequest) {
+			orderProgressRow.setVisible(false);
+			ctx.run("Orders (single request)", api -> api.getOrders(query), list -> {
+				showOrders(list);
+				ctx.status.message("Received " + orders.rows().size() + " orders in one request; date range may be incomplete.");
+			}, inspector, () -> loadOrders.setEnabled(true));
+		} else {
+			loadOrderHistory(query);
+		}
+	}
+
+	private void loadOrderHistory(OrderQuery query) {
+		AtomicBoolean stop = new AtomicBoolean();
+		stopOrderRequest = stop;
+		AtomicReference<OrderHistory.Result> outcome = new AtomicReference<>();
+		orderProgress.setValue(0);
+		orderProgressMessage.setText("Loading orders...");
+		stopOrders.setEnabled(true);
+		orderProgressRow.setVisible(true);
+		ctx.run("Orders (full date range)", api -> {
+			OrderHistory.Result result = OrderHistory.load(query, api::getAccountNumbers, api::getOrders, stop::get,
+					percent -> SwingUtilities.invokeLater(() -> {
+						if (stopOrderRequest == stop) {
+							orderProgress.setValue(percent);
+						}
+					}));
+			outcome.set(result);
+			return result.orders();
+		}, list -> {
+			OrderHistory.Result result = outcome.get();
+			showOrders(list);
+			orderProgress.setValue(result.percentVerified());
+			String summary = result.stopped() ? "Stopped — showing " + list.size() + " orders (partial results)"
+					: "Loaded " + list.size() + " orders returned by Schwab";
+			orderProgressMessage.setText(summary);
+			ctx.status.message(summary);
+		}, inspector, () -> {
+			if (outcome.get() == null) {
+				orderProgressMessage.setText("Load failed; see the response inspector.");
+			}
+			stopOrderRequest = null;
+			stopOrders.setEnabled(false);
+			loadOrders.setEnabled(true);
+		});
+	}
+
+	private void stopOrderHistory() {
+		if (stopOrderRequest != null) {
+			stopOrderRequest.set(true);
+			stopOrders.setEnabled(false);
+			orderProgressMessage.setText("Stopping after the current request...");
+		}
+	}
+
+	private void showOrders(List<Order> list) {
+		orders.setRows(list == null ? List.of() : list);
+		orderDestinations.setEnabled(true);
 	}
 
 	private void loadTransactions() {

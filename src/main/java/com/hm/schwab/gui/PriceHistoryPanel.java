@@ -55,8 +55,8 @@ final class PriceHistoryPanel extends JPanel {
 	private final JTextField period = Forms.field(3, "", "Number of periods; leave blank to omit (useful with start/end dates)");
 	private final JComboBox<FrequencyType> frequencyType = new JComboBox<>(FrequencyType.values());
 	private final JTextField frequency = Forms.field(3, "", "Frequency: minute = 1, 5, 10, 15, 30; otherwise 1");
-	private final JTextField start = Forms.field(14, "start yyyy-MM-dd [HH:mm]", "Optional start date (overrides the period)");
-	private final JTextField end = Forms.field(14, "end yyyy-MM-dd [HH:mm]", "Optional end date");
+	private final DateField start = new DateField(14, "start yyyy-MM-dd [HH:mm]", "Optional start date (overrides the period)", true);
+	private final DateField end = new DateField(14, "end yyyy-MM-dd [HH:mm]", "Optional end date", true);
 	private final JCheckBox extended = new JCheckBox("Extended hours");
 	private final JCheckBox previousClose = new JCheckBox("Previous close", true);
 	private final CandleChartPanel chart = new CandleChartPanel();

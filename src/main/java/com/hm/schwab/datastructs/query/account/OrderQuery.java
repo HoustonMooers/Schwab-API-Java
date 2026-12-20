@@ -1,6 +1,8 @@
 package com.hm.schwab.datastructs.query.account;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 import com.hm.schwab.util.TimeUtils;
 
@@ -9,11 +11,22 @@ public class OrderQuery {
 	private int maxResults;
 	private LocalDateTime fromEnteredTime;
 	private LocalDateTime toEnteredTime;
+	private Instant fromInstant;
+	private Instant toInstant;
 	private OrderType ordertype;
 
 	public OrderQuery(LocalDateTime fromEnteredTime, LocalDateTime toEnteredTime) {
 		this.fromEnteredTime = fromEnteredTime;
 		this.toEnteredTime = toEnteredTime;
+	}
+
+	/** Builds a range with unambiguous bounds, including during a local clock change. */
+	public static OrderQuery forEnteredTimeRange(Instant from, Instant to) {
+		ZoneId zone = ZoneId.systemDefault();
+		OrderQuery query = new OrderQuery(LocalDateTime.ofInstant(from, zone), LocalDateTime.ofInstant(to, zone));
+		query.fromInstant = from;
+		query.toInstant = to;
+		return query;
 	}
 
 	public String getAccountNumber() {
@@ -38,6 +51,7 @@ public class OrderQuery {
 
 	public void setFromEnteredTime(LocalDateTime fromEnteredTime) {
 		this.fromEnteredTime = fromEnteredTime;
+		fromInstant = null;
 	}
 
 	public LocalDateTime getToEnteredTime() {
@@ -46,6 +60,15 @@ public class OrderQuery {
 
 	public void setToEnteredTime(LocalDateTime toEnteredTime) {
 		this.toEnteredTime = toEnteredTime;
+		toInstant = null;
+	}
+
+	public Instant getFromEnteredInstant() {
+		return fromInstant == null ? fromEnteredTime.atZone(ZoneId.systemDefault()).toInstant() : fromInstant;
+	}
+
+	public Instant getToEnteredInstant() {
+		return toInstant == null ? toEnteredTime.atZone(ZoneId.systemDefault()).toInstant() : toInstant;
 	}
 
 	public OrderType getOrdertype() {
@@ -93,10 +116,10 @@ public class OrderQuery {
 			sb.append('&');
 		}
 		sb.append("fromEnteredTime=");
-		sb.append(TimeUtils.getTimeFormat(fromEnteredTime));
+		sb.append(TimeUtils.getTimeFormat(getFromEnteredInstant()));
 
 		sb.append("&toEnteredTime=");
-		sb.append(TimeUtils.getTimeFormat(toEnteredTime));
+		sb.append(TimeUtils.getTimeFormat(getToEnteredInstant()));
 
 		if(ordertype != null) {
 			sb.append("&status=");
